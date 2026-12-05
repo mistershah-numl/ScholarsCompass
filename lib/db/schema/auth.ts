@@ -27,6 +27,8 @@ export const users = pgTable(
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     status: text("status", { enum: USER_STATUSES }).notNull().default("active"),
     statusReason: text("status_reason"),
+    /** Per-user AI override (BP §4.3): default | force_platform | force_byok | blocked. */
+    aiOverride: text("ai_override", { enum: ["default", "force_platform", "force_byok", "blocked"] }).notNull().default("default"),
     invitedByInviteId: uuid("invited_by_invite_id"),
     lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -35,6 +37,7 @@ export const users = pgTable(
   (t) => [
     uniqueIndex("users_email_key").on(t.email),
     check("users_status_check", sql`${t.status} in ('active','suspended','banned')`),
+    check("users_ai_override_check", sql`${t.aiOverride} in ('default','force_platform','force_byok','blocked')`),
     check("users_name_length", sql`char_length(${t.name}) between 1 and 120`),
   ],
 );

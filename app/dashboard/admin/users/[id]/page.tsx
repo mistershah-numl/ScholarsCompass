@@ -1,0 +1,283 @@
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AuditTable } from "@/components/admin/audit-table";
+import { UsageTable } from "@/components/ai/usage-table";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { canAdminister } from "@/lib/admin/user-policy";
+import { KEY_STATUS_LABELS, PROVIDER_INFO, USER_AI_OVERRIDE_LABELS, type UserAiOverride } from "@/lib/ai/constants";
+import { listKeys, monthSpendByKey } from "@/lib/ai/keys";
+import { parseAiSettings } from "@/lib/ai/settings";
+import { listUsage } from "@/lib/ai/usage";
+import { listAudit } from "@/lib/audit/query";
+import { requireAdmin } from "@/lib/auth/guards";
+import { listUserSessions } from "@/lib/auth/sessions";
+import { db } from "@/lib/db";
+import { aiUsage, recoveryCodes, userRoles, users, userTotp } from "@/lib/db/schema";
+import { describeUserAgent, formatDate, formatDateTime } from "@/lib/format";
+import { AiOverrideSelect, UserKeyActions } from "./user-detail-client";
+
+export const metadata = { title: "User · Admin" };
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium">{value}</dd>
+    </div>
+  );
+}
+
+export default async function AdminUserPage({ params }: PageProps<"/dashboard/admin/users/[id]">) {
+  const { id } = await params;
+  const ctx = await requireAdmin({ next: `/dashboard/admin/users/${id}` });
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      emailVerifiedAt: users.emailVerifiedAt,
+      status: users.status,
+      statusReason: users.statusReason,
+      aiOverride: users.aiOverride,
+      lastActiveAt: users.lastActiveAt,
+      createdAt: users.createdAt,
+      hasPassword: sql<boolean>`${users.passwordHash} is not null`,
+      role: userRoles.role,
+      totpEnabledAt: userTotp.enabledAt,
+    })
+    .from(users)
+    .leftJoin(userRoles, eq(userRoles.userId, users.id))
+    .leftJoin(userTotp, and(eq(userTotp.userId, users.id), isNotNull(userTotp.enabledAt)))
+    .where(eq(users.id, id));
+  if (!user) notFound();
+
+  const ai = parseAiSettings(ctx.settings.ai);
+  const [keys, usage, totals, sessions, audit, [codes]] = await Promise.all([
+    listKeys({ type: "user", userId: id }),
+    listUsage({ userId: id }, { limit: 25 }),
+    db
+      .select({
+        requests: sql<number>`count(*)::int`,
+        errors: sql<number>`count(*) filter (where ${aiUsage.status} = 'error')::int`,
+        platformSpend: sql<number>`coalesce(sum(${aiUsage.estCostUsd}) filter (where ${aiUsage.keySource} = 'platform'), 0)::float8`,
+        ownSpend: sql<number>`coalesce(sum(${aiUsage.estCostUsd}) filter (where ${aiUsage.keySource} = 'user'), 0)::float8`,
+      })
+      .from(aiUsage)
+      .where(eq(aiUsage.userId, id))
+      .then((r) => r[0]),
+    listUserSessions(id),
+    listAudit({ userId: id }, { limit: 50 }),
+    db
+      .select({ left: sql<number>`count(*) filter (where ${recoveryCodes.usedAt} is null)::int` })
+      .from(recoveryCodes)
+      .where(eq(recoveryCodes.userId, id)),
+  ]);
+  const spend = await monthSpendByKey(keys.map((k) => k.id));
+  const actor = { id: ctx.user.id, role: ctx.user.role };
+  const target = { id: user.id, role: user.role ?? null };
+  const canManageKeys = canAdminister(actor, target, "manage_keys").ok;
+  const canReveal = ai.allowAdminKeyReveal && canAdminister(actor, target, "view_key").ok;
+  const canOverride = canAdminister(actor, target, "set_ai_override").ok;
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link href="/dashboard/admin/users" className="text-sm text-muted-foreground hover:text-foreground">
+            ← Users
+          </Link>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{user.name}</h1>
+          <p className="text-sm text-muted-foreground">{user.email}</p>
+        </div>
+        <div className="flex gap-2">
+          <Badge variant="secondary" className="capitalize">
+            {user.role ?? "user"}
+          </Badge>
+          <Badge variant={user.status === "active" ? "secondary" : "destructive"} className="capitalize">
+            {user.status}
+          </Badge>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Profile</h2>
+          </CardTitle>
+          {user.statusReason ? <CardDescription>Status reason: {user.statusReason}</CardDescription> : null}
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            <Stat label="Joined" value={formatDate(user.createdAt)} />
+            <Stat label="Last active" value={formatDateTime(user.lastActiveAt)} />
+            <Stat label="Email verified" value={user.emailVerifiedAt ? formatDate(user.emailVerifiedAt) : "No"} />
+            <Stat label="Sign-in" value={user.hasPassword ? "Password" : "Google only"} />
+            <Stat label="Two-factor" value={user.totpEnabledAt ? `On since ${formatDate(user.totpEnabledAt)}` : "Off"} />
+            <Stat label="Recovery codes left" value={user.totpEnabledAt ? (codes?.left ?? 0) : "—"} />
+            <Stat label="Active sessions" value={sessions.length} />
+          </dl>
+          <p className="mt-4 text-xs text-muted-foreground">
+            Suspend, ban, revoke sessions and role changes are on the <Link href={`/dashboard/admin/users?q=${encodeURIComponent(user.email)}`} className="underline underline-offset-4">users list</Link>.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>AI</h2>
+          </CardTitle>
+          <CardDescription>All-time totals. Costs are estimates.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <dl className="grid gap-4 sm:grid-cols-4">
+            <Stat label="Requests" value={totals?.requests ?? 0} />
+            <Stat label="Failed" value={totals?.errors ?? 0} />
+            <Stat label="Paid by platform" value={usd(totals?.platformSpend ?? 0)} />
+            <Stat label="Paid with own keys" value={usd(totals?.ownSpend ?? 0)} />
+          </dl>
+          <div className="max-w-sm">
+            {canOverride ? (
+              <AiOverrideSelect userId={user.id} value={user.aiOverride as UserAiOverride} />
+            ) : (
+              <p className="text-sm">
+                AI access: <strong>{USER_AI_OVERRIDE_LABELS[user.aiOverride as UserAiOverride]}</strong>
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>API keys</h2>
+          </CardTitle>
+          <CardDescription>
+            {ai.allowAdminKeyReveal
+              ? "Revealing a key needs your password, a two-factor code and a reason. The user sees every view."
+              : "Only the last 4 characters are shown. The owner can allow viewing keys in AI → Policy."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {keys.length ? (
+            <Table data-testid="admin-user-keys">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Key</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">This month</TableHead>
+                  <TableHead>Last used</TableHead>
+                  <TableHead>Added</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {keys.map((k) => (
+                  <TableRow key={k.id} className="align-top">
+                    <TableCell>
+                      <span className="block font-medium">
+                        {PROVIDER_INFO[k.provider].label} {k.isDefault ? <Badge variant="outline">Default</Badge> : null}
+                      </span>
+                      <span className="block font-mono text-xs text-muted-foreground">
+                        {k.label} · ••••{k.last4}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={k.status === "active" ? "secondary" : "destructive"}>{KEY_STATUS_LABELS[k.status]}</Badge>
+                      {k.statusMessage ? <span className="mt-1 block max-w-xs text-xs text-muted-foreground">{k.statusMessage}</span> : null}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {usd(spend.get(k.id) ?? 0)}
+                      {k.monthlyCapUsd !== null ? <span className="block text-xs text-muted-foreground">cap {usd(k.monthlyCapUsd)}</span> : null}
+                    </TableCell>
+                    <TableCell>{formatDateTime(k.lastUsedAt)}</TableCell>
+                    <TableCell>{formatDate(k.createdAt)}</TableCell>
+                    <TableCell className="min-w-64 text-right">
+                      {canManageKeys ? <UserKeyActions keyId={k.id} status={k.status} canReveal={canReveal} /> : <span className="text-xs text-muted-foreground">Owner only</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-muted-foreground">This user has not added any API keys.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>AI activity</h2>
+          </CardTitle>
+          <CardDescription>The 25 most recent requests ({usage.total} in total).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <UsageTable rows={usage.rows} emptyText="No AI requests yet." />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Sessions</h2>
+          </CardTitle>
+          <CardDescription>Signed-in devices that have not expired.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {sessions.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Device</TableHead>
+                  <TableHead>IP</TableHead>
+                  <TableHead>Signed in</TableHead>
+                  <TableHead>Last seen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sessions.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell>{describeUserAgent(s.userAgent)}</TableCell>
+                    <TableCell>{s.ip ?? "Unknown"}</TableCell>
+                    <TableCell>{formatDateTime(s.createdAt)}</TableCell>
+                    <TableCell>{formatDateTime(s.lastSeenAt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-muted-foreground">Not signed in anywhere.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Audit trail</h2>
+          </CardTitle>
+          <CardDescription>
+            Things this user did and things done to their account. {audit.total > 50 ? `Showing 50 of ${audit.total}.` : null}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <AuditTable rows={audit.rows} emptyText="No recorded events." />
+          {audit.total > 50 ? (
+            <Link href={`/dashboard/admin/audit?user=${user.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              See all events
+            </Link>
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -4,7 +4,8 @@ import nextTs from "eslint-config-next/typescript";
 
 // §4.1: every AI call goes through lib/ai (resolveClient). Direct SDK imports elsewhere are forbidden.
 const AI_SDK_PATTERNS = {
-  group: ["ai", "ai/*", "@ai-sdk/*", "@anthropic-ai/*", "openai", "openai/*", "@google/genai", "@google/generative-ai", "groq-sdk", "@openrouter/*"],
+  // A regex, not gitignore globs: the glob "ai" would also match "@/lib/ai/...".
+  regex: "^(ai(/.*)?|@ai-sdk/.+|@anthropic-ai/.+|openai(/.*)?|@google/genai|@google/generative-ai|groq-sdk|@openrouter/.+)$",
   message: "AI SDKs may only be imported inside lib/ai. Use resolveClient() from '@/lib/ai/providers'.",
 };
 
@@ -29,6 +30,11 @@ const eslintConfig = defineConfig([
   {
     files: ["lib/db/**", "scripts/db/**", "tests/**", "e2e/global-setup.ts", "**/*.test.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: [AI_SDK_PATTERNS] }] },
+  },
+  {
+    // AI integration tests drive lib/ai with the SDK's mock models; they open no DB connection themselves.
+    files: ["tests/integration/ai.test.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "drizzle/**", "workers/**/node_modules/**", "test-results/**", "playwright-report/**"]),
 ]);

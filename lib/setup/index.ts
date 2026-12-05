@@ -33,7 +33,7 @@ export async function resolveSetupStep(settings: AppSettings): Promise<{ step: S
   const ownerId = await findOwnerId();
   if (!ownerId) return { step: "owner", ownerId: null };
   if (!(await isTotpEnabled(ownerId))) return { step: "owner_2fa", ownerId };
-  const later: SetupStep[] = ["identity", "access", "health"];
+  const later: SetupStep[] = ["identity", "access", "ai_keys", "ai_policy", "ai_models", "health"];
   return { step: later.includes(settings.setupStep) ? settings.setupStep : "identity", ownerId };
 }
 

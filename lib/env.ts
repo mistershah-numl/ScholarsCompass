@@ -45,6 +45,23 @@ const base64Key32 = z
   }, "KEY_ENCRYPTION_SECRET must be exactly 32 random bytes encoded as base64 (openssl rand -base64 32)")
   .refine((v) => !isWeakSecret(Buffer.from(v, "base64").toString("hex")), "KEY_ENCRYPTION_SECRET is too weak");
 
+/**
+ * Older master keys kept during a rotation, as "version:base64,version:base64".
+ * Returns null when the value is malformed.
+ */
+export function parsePreviousKeys(value: string | undefined): Map<number, Buffer> | null {
+  const out = new Map<number, Buffer>();
+  if (!value?.trim()) return out;
+  for (const part of value.split(",")) {
+    const match = /^\s*(\d+):([A-Za-z0-9+/]+={0,2})\s*$/.exec(part);
+    if (!match) return null;
+    const key = Buffer.from(match[2], "base64");
+    if (key.length !== 32) return null;
+    out.set(Number(match[1]), key);
+  }
+  return out;
+}
+
 const postgresUrl = (name: string) =>
   z
     .string({ error: `${name} is required` })
@@ -82,6 +99,10 @@ export const envSchema = z
     // Bootstrap secrets (§8.11)
     AUTH_SECRET: strongSecret("AUTH_SECRET", 32),
     KEY_ENCRYPTION_SECRET: base64Key32,
+    /** Version number of KEY_ENCRYPTION_SECRET; bump it when rotating (see keys:rotate-master). */
+    KEY_ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).max(1000).default(1),
+    /** Previous master keys during a rotation: "1:base64,2:base64". Remove after keys:rotate-master. */
+    KEY_ENCRYPTION_PREVIOUS: optionalString,
     SETUP_TOKEN: strongSecret("SETUP_TOKEN", 16),
 
     // Object storage (S3-compatible: R2 / S3 / MinIO)
@@ -108,6 +129,20 @@ export const envSchema = z
     SENTRY_DSN: optionalUrl,
   })
   .superRefine((env, ctx) => {
+    const previous = parsePreviousKeys(env.KEY_ENCRYPTION_PREVIOUS);
+    if (!previous) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["KEY_ENCRYPTION_PREVIOUS"],
+        message: 'KEY_ENCRYPTION_PREVIOUS must look like "1:<base64 32 bytes>,2:<base64 32 bytes>"',
+      });
+    } else if ([...previous.keys()].some((v) => v >= env.KEY_ENCRYPTION_KEY_VERSION)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["KEY_ENCRYPTION_PREVIOUS"],
+        message: "Every previous key version must be lower than KEY_ENCRYPTION_KEY_VERSION",
+      });
+    }
     if (env.DB_DRIVER === "neon") {
       if (!hasSslRequire(env.DATABASE_URL)) {
         ctx.addIssue({

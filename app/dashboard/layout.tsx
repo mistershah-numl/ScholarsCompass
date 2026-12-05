@@ -1,8 +1,10 @@
 import { headers } from "next/headers";
+import { Bell } from "lucide-react";
 import Link from "next/link";
 import { SiteBrand } from "@/components/site-brand";
 import { UserMenu } from "@/components/user-menu";
 import { requireUser } from "@/lib/auth/guards";
+import { unreadNotificationCount } from "@/lib/notifications";
 import { logoutAction } from "../(public)/actions";
 
 /**
@@ -14,9 +16,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   const ctx = await requireUser({ next: pathname });
   const nav = [
     { href: "/dashboard", label: "Home" },
+    { href: "/dashboard/settings/api-keys", label: "API keys" },
     { href: "/dashboard/settings/security", label: "Security" },
-    ...(ctx.isAdmin ? [{ href: "/dashboard/admin/access", label: "Admin" }] : []),
+    ...(ctx.isAdmin ? [{ href: "/dashboard/admin", label: "Admin" }] : []),
   ];
+  const unread = await unreadNotificationCount(ctx.user.id);
   return (
     <div className="flex min-h-svh flex-col">
       <header className="border-b">
@@ -27,14 +31,26 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href.replace(/\/access$/, ""))) ? "page" : undefined}
+                aria-current={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href)) ? "page" : undefined}
                 className="text-muted-foreground hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/dashboard/notifications"
+              aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+              className="relative rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <Bell className="size-4" aria-hidden="true" />
+              {unread ? (
+                <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground" data-testid="unread-count">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
+            </Link>
             <UserMenu name={ctx.user.name} email={ctx.user.email} role={ctx.user.role} logout={logoutAction} />
           </div>
         </div>

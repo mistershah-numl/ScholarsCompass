@@ -40,7 +40,7 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 | ☑ `requireUser/requireAdmin/requireOwner`; admin routes 404 for non-admins | `lib/auth/guards.ts` |
 | ☑ Settings service (versioned, audited diff, secrets masked) | `lib/settings/index.ts`, `lib/audit/index.ts` |
 | ☑ `proxy.ts`: nonce CSP, setup redirect | `proxy.ts`, `lib/security/csp.ts` |
-| ☑ `/setup` wizard: token → owner → owner 2FA → identity → access mode → health → lock (AI steps in Phase 2) | `app/setup/*`, `lib/setup/index.ts` |
+| ☑ `/setup` wizard: token → owner → owner 2FA → identity → access mode → health → lock (AI steps added in Phase 2) | `app/setup/*`, `lib/setup/index.ts` |
 | ☑ Sign-up / login / logout / password reset (email via Resend or SMTP; honest "not configured") | `app/(public)/*`, `lib/email/*` |
 | ☑ Access modes private / invite-only / allowlist / public (+Turnstile), maintenance, suspend/ban pages | `lib/access/*`, `app/(public)/{private,maintenance,suspended}` |
 | ☑ Admin: Access (mode, maintenance, invites, allowlist, feature flags), Users (suspend/ban/reactivate/sign out/roles), Site (identity, logo, email, Google, Turnstile) | `app/dashboard/admin/*` |
@@ -49,18 +49,22 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 | ☑ CLI: `admin:create`, `admin:promote`, `admin:reset-2fa`, `admin:reset-setup`, `admin:reset-password`, `db:backup` | `scripts/admin/*`, `scripts/db/backup.ts` |
 | ☑ Tests: unit (policy, crypto, TOTP, CSP, grants, roles, uploads), DB integration (single owner, invites under concurrency, TOTP replay, sessions, reset tokens, audit immutability, settings versioning, rate limits), Playwright exit check | `**/*.test.ts`, `tests/integration/auth.test.ts`, `e2e/setup-and-access.spec.ts`, `playwright.config.ts` |
 
-## Phase 2 — AI key system ☐
+## Phase 2 — AI key system + admin console (first slice) ☑
 
 | Task | Files |
 |---|---|
-| AES-256-GCM envelope encryption, `key_version`, `keys:rotate-master` | `lib/crypto/keys.ts`, `scripts/keys/rotate-master.ts` |
-| Schema: `api_keys`, `model_configs`, `model_prices`, `ai_usage`, `ai_logs`, `credit_ledger` (pools) | `lib/db/schema/ai.ts` |
-| Provider abstraction + `resolveClient` / `resolveSearch` (platform / BYOK / hybrid, per-user overrides) | `lib/ai/providers.ts`, `lib/ai/policy.ts`, `lib/ai/search/*` |
-| Key test calls per provider (Anthropic, OpenAI, Google, OpenRouter, Groq, Tavily, Brave, Serper, Exa); auto-invalidate on 401/403 + notify | `lib/ai/test-key.ts` |
-| Usage logging, cost estimate, spend caps, global budget, per-user daily limits | `lib/ai/usage.ts`, `lib/ai/budget.ts` |
-| Settings → API Keys page (add/test/relabel/default/cap/delete, usage table, disclosure) | `app/dashboard/settings/api-keys/*` |
-| Setup wizard steps 4–6; Admin → AI (policy, models, prices) minimal pages | `app/setup/*`, `app/dashboard/admin/ai/*` |
-| Tests: ciphertext ≠ plaintext, rotation, hybrid policy matrix, no-fallback rule | `lib/ai/*.test.ts` |
+| ☑ AES-256-GCM with key ring (`KEY_ENCRYPTION_KEY_VERSION`, `KEY_ENCRYPTION_PREVIOUS`), `keys:rotate-master` | `lib/crypto/secretbox.ts`, `lib/ai/rotate.ts`, `scripts/keys/rotate-master.ts` |
+| ☑ Schema: `api_keys`, `model_configs`, `model_prices` (Claude 5.5 seeded), `ai_usage`, `ai_logs`, `users.ai_override`, `app_settings.ai` | `lib/db/schema/ai.ts`, `drizzle/0003*`, `drizzle/0004*` |
+| ☑ `resolveClient` / `resolveSearch` (platform / BYOK / hybrid, per-feature policy, per-user override, no silent fallback) | `lib/ai/client.ts`, `lib/ai/policy.ts`, `lib/ai/search.ts` |
+| ☑ Key tests for all 9 providers; auto-invalidate on 401/403, quota on 402; notify | `lib/ai/provider-http.ts`, `lib/ai/keys.ts` |
+| ☑ Usage logging, cost estimate, per-key caps, platform budget (+ alert), per-user daily limits | `lib/ai/usage.ts`, `lib/ai/pricing.ts` |
+| ☑ Settings → API keys (add/test/relabel/default/cap/model/delete, usage, disclosure, key access history) | `app/dashboard/settings/api-keys/*` |
+| ☑ Setup wizard steps 4–6 | `app/setup/ai-steps.tsx` |
+| ☑ Admin → AI: keys, policy & limits (+ owner-only key reveal toggle), models (live lists, BYOK allowlist), prices, usage | `app/dashboard/admin/ai/*` |
+| ☑ Admin console: overview, user detail (keys + reveal, AI activity, sessions, audit, AI override), audit log + CSV | `app/dashboard/admin/{page,users/[id],audit}` |
+| ☑ In-app notifications (bell + page) | `lib/notifications`, `app/dashboard/notifications` |
+| ☐ `credit_ledger` (pools) — waits for SPEC | — |
+| ☑ Tests: ciphertext ≠ plaintext, rotation, hybrid matrix, no-fallback, caps/budgets, price_missing, audit filters/CSV; E2E wizard + admin pages | `lib/ai/*.test.ts`, `tests/integration/ai.test.ts`, `lib/audit/filters.test.ts`, `e2e/` |
 
 ## Phase 3 — App shell, onboarding, profile, settings ☐ (SPEC)
 Sidebar (collapsible, mobile drawer), 4-step onboarding **(SPEC fields)**, profile, settings, theme, `/privacy` + `/terms` templates bound to settings, Delete my account. E2E: signup → onboarding → reload persists every field.

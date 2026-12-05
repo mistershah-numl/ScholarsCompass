@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { getEnv } from "@/lib/env";
+import { getEnv, parsePreviousKeys } from "@/lib/env";
 import type { SealedValue } from "@/lib/db/schema/types";
 
 /**
@@ -9,15 +9,28 @@ import type { SealedValue } from "@/lib/db/schema/types";
  * The master key comes from KEY_ENCRYPTION_SECRET. Every value records the key
  * version it was sealed with so `keys:rotate-master` can re-seal under a new key.
  */
-export const CURRENT_KEY_VERSION = 1;
-
 type KeyRing = Record<number, Buffer>;
 
 let keyRingOverride: KeyRing | undefined;
 
 function keyRing(): KeyRing {
   if (keyRingOverride) return keyRingOverride;
-  return { [CURRENT_KEY_VERSION]: Buffer.from(getEnv().KEY_ENCRYPTION_SECRET, "base64") };
+  const env = getEnv();
+  const ring: KeyRing = {};
+  for (const [version, key] of parsePreviousKeys(env.KEY_ENCRYPTION_PREVIOUS) ?? []) ring[version] = key;
+  ring[env.KEY_ENCRYPTION_KEY_VERSION] = Buffer.from(env.KEY_ENCRYPTION_SECRET, "base64");
+  return ring;
+}
+
+/** The key version new values are sealed with. */
+export function currentKeyVersion(): number {
+  return currentVersion(keyRing());
+}
+
+/** Re-seal a value under the current key if it uses an older one. Returns null when already current. */
+export function resealIfStale(sealed: SealedValue, context: string): SealedValue | null {
+  if (sealed.v === currentKeyVersion()) return null;
+  return seal(open(sealed, context), context);
 }
 
 /** Test hook: replace the key ring (e.g. to simulate rotation). */

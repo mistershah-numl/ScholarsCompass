@@ -90,7 +90,13 @@ version is below.
 5. Set the site name, support email, default currency and, if storage is configured, a logo.
 6. Choose who can use the site: **Private** (only you), **Invite-only**, **Allowlist** (for example
    `*.youruni.edu`) or **Public**. You can change this later in **Admin → Access**.
-7. Review the health check and press **Finish setup**. `/setup` is then locked for good.
+7. Add your AI provider keys (optional; you can skip and add them in **Admin → AI → Keys**). Each key is
+   tested right away and encrypted before it is stored.
+8. Choose the key policy: **Platform keys only**, **Bring your own key**, or **Hybrid** (users' keys first,
+   yours otherwise). Optionally set a monthly budget for your keys.
+9. Pick the default model. It is Claude Opus 5.5 unless you change it. "Load models" fetches the current list
+   from the provider.
+10. Review the health check and press **Finish setup**. `/setup` is then locked for good.
 
 Email (for password resets), Google sign-in and Cloudflare Turnstile are optional. Set them up in
 **Admin → Site settings**.
@@ -161,3 +167,16 @@ the audit log.
 - **Database:** Neon keeps point-in-time history, so use **Restore** in the Neon console first. A nightly compose
   backup arrives in Phase 11.
 - **Lost `KEY_ENCRYPTION_SECRET`:** stored API keys cannot be decrypted. Re-enter them after setting a new secret.
+
+### Rotating the encryption key
+
+Rotate if `KEY_ENCRYPTION_SECRET` may have leaked. Run the command with the new environment loaded.
+
+1. Generate a new secret with `pnpm secrets:generate`.
+2. Set `KEY_ENCRYPTION_PREVIOUS="1:<your old secret>"`. Use the old version number. Separate several old keys
+   with commas.
+3. Put the new secret in `KEY_ENCRYPTION_SECRET` and set `KEY_ENCRYPTION_KEY_VERSION=2` (one higher than
+   before).
+4. Deploy, then run `pnpm keys:rotate-master`. It re-encrypts every API key, 2FA secret and settings secret with
+   the new key, then prints counts.
+5. Once it reports 0 failures, remove `KEY_ENCRYPTION_PREVIOUS`.

@@ -85,7 +85,9 @@ export default async function UsersAdminPage({ searchParams }: PageProps<"/dashb
             {rows.map((u) => (
               <TableRow key={u.id} className="align-top">
                 <TableCell>
-                  <span className="block font-medium">{u.name}</span>
+                  <Link href={`/dashboard/admin/users/${u.id}`} className="block font-medium underline-offset-4 hover:underline">
+                    {u.name}
+                  </Link>
                   <span className="block text-xs text-muted-foreground">{u.email}</span>
                 </TableCell>
                 <TableCell className="capitalize">{u.role ?? "user"}</TableCell>

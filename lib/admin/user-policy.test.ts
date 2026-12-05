@@ -27,4 +27,12 @@ describe("canAdminister", () => {
     expect(canAdminister(owner, admin, "remove_admin").ok).toBe(true);
     expect(canAdminister(owner, user, "remove_admin").ok).toBe(false);
   });
+  it("key reveal and key management follow the same hierarchy", () => {
+    expect(canAdminister(admin, user, "view_key").ok).toBe(true);
+    expect(canAdminister(admin, admin2, "view_key").ok).toBe(false);
+    expect(canAdminister(admin, owner, "view_key").ok).toBe(false);
+    expect(canAdminister(owner, admin, "view_key").ok).toBe(true);
+    expect(canAdminister(admin, admin, "manage_keys").ok).toBe(false);
+    expect(canAdminister(user, { id: "x", role: null }, "view_key").ok).toBe(false);
+  });
 });

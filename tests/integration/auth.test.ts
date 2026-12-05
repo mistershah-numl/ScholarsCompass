@@ -14,6 +14,7 @@ import {
   confirmTotpEnrollment,
   createInvite,
   createPasswordResetToken,
+  ensurePendingTotpSecret,
   lookupInvite,
   peekPasswordResetToken,
   registerUser,
@@ -96,6 +97,15 @@ describe.skipIf(!hasTestDb)("phase 1: accounts, sessions, settings", () => {
     expect(await verifySecondFactor(id, codes[0], t1)).toEqual({ ok: false });
     expect(await remainingRecoveryCodes(id)).toBe(9);
     await expect(beginTotpEnrollment(id)).rejects.toBeInstanceOf(AccountError);
+    await expect(ensurePendingTotpSecret(id)).rejects.toBeInstanceOf(AccountError);
+  });
+
+  it("concurrent enrolment screens all get the same pending secret", async () => {
+    const { id } = await registerUser({ email: "race@example.com", name: "R", password: PASSWORD, consumeInvite: false });
+    const secrets = await Promise.all([ensurePendingTotpSecret(id), ensurePendingTotpSecret(id), ensurePendingTotpSecret(id)]);
+    expect(new Set(secrets).size).toBe(1);
+    const t0 = Date.now();
+    expect(await confirmTotpEnrollment(id, generateTotpCode(secrets[0], t0), t0)).toHaveLength(10);
   });
 
   it("stores only token hashes and enforces session state", async () => {

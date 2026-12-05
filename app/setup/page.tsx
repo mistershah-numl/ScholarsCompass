@@ -11,6 +11,11 @@ import { checkLatexWorker } from "@/lib/latex/health";
 import { readSettingsFresh } from "@/lib/settings";
 import { resolveSetupStep, SETUP_GRANT_COOKIE, verifySetupGrant } from "@/lib/setup";
 import { checkStorage, isStorageConfigured, type ServiceHealth } from "@/lib/storage";
+import { AI_PROVIDERS, SEED_DEFAULT_MODELS, type AiProvider } from "@/lib/ai/constants";
+import { listKeys } from "@/lib/ai/keys";
+import { getModelConfig } from "@/lib/ai/models";
+import { parseAiSettings } from "@/lib/ai/settings";
+import { AiKeysStep, AiModelsStep, AiPolicyStep } from "./ai-steps";
 import { AccessStep, FinishStep, IdentityStep, OwnerStep, OwnerTwoFactorStep, TokenStep } from "./steps";
 
 const STEPS = [
@@ -18,6 +23,9 @@ const STEPS = [
   { key: "owner_2fa", label: "Two-factor" },
   { key: "identity", label: "Site identity" },
   { key: "access", label: "Access mode" },
+  { key: "ai_keys", label: "AI keys" },
+  { key: "ai_policy", label: "Key policy" },
+  { key: "ai_models", label: "Models" },
   { key: "health", label: "Health check" },
 ] as const;
 
@@ -99,6 +107,36 @@ export default async function SetupPage() {
         <AccessStep current={settings.accessMode} />
       </StepCard>
     );
+  } else if (step === "ai_keys") {
+    const keys = await listKeys({ type: "platform" });
+    body = (
+      <StepCard
+        title="AI provider keys"
+        description="Your own keys pay for AI for users without a key. Add one AI provider (Anthropic is the default) and, optionally, a search provider. Keys are encrypted and only the last 4 characters are shown again."
+      >
+        <AiKeysStep keys={keys.map((k) => ({ id: k.id, provider: k.provider, label: k.label, last4: k.last4, status: k.status, statusMessage: k.statusMessage }))} />
+      </StepCard>
+    );
+  } else if (step === "ai_policy") {
+    const ai = parseAiSettings(settings.ai);
+    body = (
+      <StepCard title="Key policy" description="Decide whose keys pay for AI. You can change this any time.">
+        <AiPolicyStep defaults={{ defaultPolicy: ai.defaultPolicy, platformMonthlyBudgetUsd: ai.platformMonthlyBudgetUsd }} />
+      </StepCard>
+    );
+  } else if (step === "ai_models") {
+    const [config, keys] = await Promise.all([getModelConfig("coach"), listKeys({ type: "platform" })]);
+    const keyProviders = [...new Set(keys.filter((k) => k.status === "active").map((k) => k.provider))].filter((p): p is AiProvider =>
+      (AI_PROVIDERS as readonly string[]).includes(p),
+    );
+    body = (
+      <StepCard title="Default model">
+        <AiModelsStep
+          defaults={{ provider: config?.provider ?? "anthropic", model: config?.model ?? SEED_DEFAULT_MODELS.anthropic ?? "" }}
+          keyProviders={keyProviders}
+        />
+      </StepCard>
+    );
   } else {
     const [db, storage, latex] = await Promise.all([checkDatabase(), checkStorage(), checkLatexWorker()]);
     const database: ServiceHealth = db.ok
@@ -115,9 +153,6 @@ export default async function SetupPage() {
           <HealthRow name="LaTeX worker" health={latex} impact="CV compilation stays unavailable until the worker is reachable." />
           <HealthRow name="Email" health={email} impact="Password reset emails cannot be sent until email is configured." />
         </ul>
-        <p className="mb-4 text-sm text-muted-foreground">
-          AI provider keys, key policy and model choices are configured in the next release of the admin area.
-        </p>
         <FinishStep />
       </StepCard>
     );

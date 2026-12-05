@@ -7,11 +7,10 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phase 0 (scaffold) and Phase 1 (setup wizard, auth, roles, access modes): done.** See PLAN.md.
-- **Next: Phase 2** (AI key system; also adds wizard steps 4–6 and replaces the "next release" note on the
-  setup health step).
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0002
-  applied to `dev`; the dev instance has not been through `/setup` yet.
+- **Phases 0–2 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+  admin console: overview, user detail with key reveal, audit log, notifications). See PLAN.md.
+- **Next: Phase 3** (app shell, onboarding, profile). `credit_ledger` waits for SPEC credit pools.
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0004.
 - **Blocker for Phase 3+:** `docs/SPEC.md` is not in the repo yet.
 
 ## Commands
@@ -29,6 +28,7 @@ pnpm env:check           # validate .env without starting the app
 pnpm secrets:generate    # print fresh AUTH_SECRET / KEY_ENCRYPTION_SECRET / SETUP_TOKEN / LATEX_WORKER_SECRET
 pnpm admin:create <email> "<name>" | admin:promote <email> | admin:reset-2fa <email>
 pnpm admin:reset-password <email> | admin:reset-setup | db:backup
+pnpm keys:rotate-master  # re-seal all secrets after a KEY_ENCRYPTION_SECRET change (see README)
 docker compose up -d --build   # self-host stack (needs .env from .env.compose.example)
 ```
 
@@ -54,7 +54,13 @@ is committed.
 - **Env:** `lib/env.ts` (`getEnv()`); validated at server start in `instrumentation-node.ts`. Env holds bootstrap
   secrets only; everything else is DB settings.
 - **Logging:** `lib/logger.ts` (pino). All output is scrubbed by `lib/security/redact.ts`.
-- **AI:** all calls go through `lib/ai` (`resolveClient`). ESLint blocks AI SDK imports elsewhere.
+- **AI:** all calls go through `lib/ai`: `resolveClient(userId, feature)` → `generateText/generateObject/embed`,
+  `resolveSearch(userId)` for web search. Key choice is `decideKeySource` in `lib/ai/policy.ts`; settings live in
+  `app_settings.ai` (`parseAiSettings`). Keys: `lib/ai/keys.ts` (never return plaintext except `revealUserKey`,
+  used only by the audited admin reveal). ESLint blocks AI SDK imports elsewhere. Tests swap models with
+  `setModelFactoryForTests` and `ai/test` mocks.
+- **Audit queries:** `lib/audit/query.ts` (`listAudit`); admin pages render `components/admin/audit-table.tsx`.
+- **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP, shared secret header `x-worker-secret`).
 - **UI:** Tailwind v4 + shadcn/ui (base-nova, Base UI primitives), lucide icons, `next-themes`; gold accent is the
   `--primary` token in `app/globals.css`.

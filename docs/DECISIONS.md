@@ -83,8 +83,8 @@ Routine technical choices made during the build, with reasons. Newest last.
     - Allowlist mode re-checks the allowlist on every request, per the BP §3 table.
     - Private and allowlist revoke a blocked user's session the first time they hit the block page.
     - Owner and admins are never locked out by access mode or maintenance. Suspension and ban apply to everyone.
-26. **Setup wizard steps 4–6** (AI keys, key policy, models) arrive with the key system in Phase 2. The Phase 1
-    wizard is token, owner, owner 2FA, identity, access mode, and health. The step is derived from real state, so a
+26. **Setup wizard steps 4–6** (AI keys, key policy, default model) were added in Phase 2. The wizard is
+    token, owner, owner 2FA, identity, access mode, AI keys, key policy, model, and health. The step is derived from real state, so a
     refresh resumes exactly where you left off.
 27. **The setup token proof is a signed one-hour cookie** scoped to `/setup`. Once setup completes, `/setup`
     returns 404 and the proxy caches the completed state. `pnpm admin:reset-setup` reopens the wizard.
@@ -107,3 +107,54 @@ Routine technical choices made during the build, with reasons. Newest last.
 33. **E2E tests run a real Next server against `TEST_DATABASE_URL`** with throwaway secrets generated per run.
     The global setup migrates and wipes the database. Locally `pnpm e2e` uses `next dev`; CI sets `E2E_PROD=1`
     to serve the production build.
+34. **AI calls use the Vercel AI SDK (`ai` v7 plus `@ai-sdk/*` providers and the OpenRouter provider)** behind
+    `resolveClient(userId, feature)` in `lib/ai/client.ts`. ESLint blocks SDK imports outside `lib/ai`, using a
+    regex rule so `@/lib/ai/*` stays importable. Features call `generateText`, `generateObject` and `embed` on
+    the resolved client, which records usage for every call, including failures.
+35. **Model lists are live, and only Anthropic defaults are seeded.**
+    - Every text feature defaults to `claude-opus-5-5` until the admin saves a choice. Embeddings have no default
+      (Anthropic has no embedding model) and need an OpenAI or Google model.
+    - "Load models" fetches each provider's current list with the admin's key, so new models need no app update.
+    - Prices are seeded only for the Claude 5.5 family (migration 0004). The admin adds the others.
+    - Temperature is left empty by default, because Claude 5.5 models reject it.
+36. **A model with no price is refused while any budget or cap is set** (`price_missing`). Otherwise spend limits
+    could be bypassed by picking an unpriced model. With no limits configured, an unpriced model runs and its cost
+    shows as $0 / unknown.
+37. **The key policy matrix lives in `lib/ai/policy.ts` (`decideKeySource`) and is pure and unit-tested.**
+    - A user's key failure never falls back to the platform unless the admin turns that on.
+    - A 401/403 marks the key invalid and notifies its owner (admins, for platform keys).
+    - A 402 or a quota-flavoured 429 marks it `quota_exceeded`.
+    - Budgets and daily limits apply to platform-paid requests only. Owner and admins bypass per-user daily limits
+      by default.
+    - The budget alert goes out once per month.
+38. **The credit ledger (`credit_ledger`) is deferred until SPEC defines credit pools.** Phase 2 enforces money
+    limits directly from `ai_usage` costs: a platform monthly budget, a per-user daily budget and request count, and
+    per-key monthly caps on user keys.
+39. **Key tests are as cheap as possible.**
+    - AI providers are tested with free model or key listing endpoints, including OpenRouter's `/key`.
+    - Search providers have no free endpoint, so a test runs one one-result query, which can use one search credit.
+    - Provider error bodies are scrubbed of the key before they are shown.
+40. **Master-key rotation is driven by env.**
+    - Set `KEY_ENCRYPTION_PREVIOUS="1:<old base64>"`, put the new secret in `KEY_ENCRYPTION_SECRET`, bump
+      `KEY_ENCRYPTION_KEY_VERSION`, then run `pnpm keys:rotate-master`.
+    - The command re-seals API keys, TOTP secrets and settings secrets, and reports counts.
+    - Values sealed with an old version stay readable until rotated, so deploys are safe in either order.
+41. **Admins can reveal user keys only under strict conditions** (BP §5.3).
+    - Gate: an owner-only toggle (Admin, AI, Policy), off by default, which needs fresh 2FA to change.
+    - Each reveal needs the admin's password, a new TOTP code (recovery codes are not accepted) and a written
+      reason of at least 10 characters. It is rate-limited (10 per hour).
+    - The action is only allowed where `canAdminister` permits it, so admins cannot reveal the owner's or another
+      admin's keys.
+    - Each reveal is audited as `key.reveal` (target is the user) before the plaintext is returned. The user is
+      notified and sees it under "Key access history".
+    - The browser shows the key for 30 seconds, then drops it from state.
+    - Turning the toggle on notifies every user with a key and flags each key "visible to admin" until the user
+      acknowledges. New keys need the disclosure checkbox while it is on.
+42. **The admin console's first slice ships in Phase 2.** It covers:
+    - Overview: KPIs plus a feed from `audit_events`.
+    - Per-user detail: profile, AI totals and override, keys with test, disable, delete and reveal, AI activity,
+      sessions, and audit trail.
+    - Audit log with filters and a CSV export. The export neutralises spreadsheet formulas.
+    Impersonation stays in Phase 10. Prompt bodies are stored only when "Store full prompts" is on.
+43. **Notifications are in-app only for now** (bell with unread count, `/dashboard/notifications`). Email delivery
+    of notifications comes with the notification preferences in a later phase.

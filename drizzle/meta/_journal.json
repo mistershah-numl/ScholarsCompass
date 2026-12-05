@@ -22,6 +22,20 @@
       "when": 1796484568092,
       "tag": "0002_audit_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796490427947,
+      "tag": "0003_ai_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796490429475,
+      "tag": "0004_seed_model_prices",
+      "breakpoints": true
     }
   ]
 }

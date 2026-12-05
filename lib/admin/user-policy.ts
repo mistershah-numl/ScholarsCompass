@@ -1,6 +1,15 @@
 import type { ElevatedRole } from "@/lib/constants";
 
-export type UserAdminAction = "suspend" | "ban" | "reactivate" | "revoke_sessions" | "make_admin" | "remove_admin";
+export type UserAdminAction =
+  | "suspend"
+  | "ban"
+  | "reactivate"
+  | "revoke_sessions"
+  | "make_admin"
+  | "remove_admin"
+  | "manage_keys"
+  | "view_key"
+  | "set_ai_override";
 
 /**
  * Who may act on whom (BP §2.2):

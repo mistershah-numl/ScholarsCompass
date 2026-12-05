@@ -14,7 +14,7 @@ export default async function globalSetup() {
       await client.query("begin");
       await client.query("set local scholar_compass.audit_purge = 'on'");
       await client.query("delete from audit_events");
-      await client.query("truncate users, invites, allowlist_entries, rate_limits, notifications cascade");
+      await client.query("truncate users, invites, allowlist_entries, rate_limits, notifications, api_keys, model_configs, ai_usage, ai_logs cascade");
       await client.query("delete from app_settings");
       await client.query("insert into app_settings (id) values (1)");
       await client.query("commit");

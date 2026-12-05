@@ -17,6 +17,8 @@ export const LIMITS = {
   mfa: { limit: 10, windowSeconds: 15 * 60 },
   setupToken: { limit: 10, windowSeconds: 15 * 60 },
   emailTest: { limit: 5, windowSeconds: 60 * 60 },
+  keyTest: { limit: 30, windowSeconds: 60 * 60 },
+  keyReveal: { limit: 10, windowSeconds: 60 * 60 },
 } as const;
 
 async function upstash(key: string, windowSeconds: number): Promise<number> {

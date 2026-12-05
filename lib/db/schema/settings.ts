@@ -8,7 +8,7 @@ import { ACCESS_MODES, type FeatureFlags } from "@/lib/constants";
 export { ACCESS_MODES, FEATURE_FLAGS } from "@/lib/constants";
 export type { AccessMode, FeatureFlag, FeatureFlags, FeatureFlagState } from "@/lib/constants";
 
-export const SETUP_STEPS = ["owner", "owner_2fa", "identity", "access", "health", "done"] as const;
+export const SETUP_STEPS = ["owner", "owner_2fa", "identity", "access", "ai_keys", "ai_policy", "ai_models", "health", "done"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 export type EmailSettings =
@@ -48,6 +48,8 @@ export const appSettings = pgTable(
     googleClientId: text("google_client_id"),
     googleClientSecret: jsonb("google_client_secret").$type<SealedValue>(),
     email: jsonb("email").$type<EmailSettings>().notNull().default({ provider: "none" }),
+    /** AI key policy, limits and logging (BP §4.3, §4.5, §5.3, §5.4). Parsed by lib/ai/settings.ts. */
+    ai: jsonb("ai").$type<Record<string, unknown>>().notNull().default({}),
 
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid("updated_by"),

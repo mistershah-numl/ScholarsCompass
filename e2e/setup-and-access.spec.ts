@@ -64,6 +64,16 @@ test("setup wizard creates the owner with 2FA and locks itself", async ({ page }
   await page.getByRole("radio", { name: /^Public/ }).check();
   await page.getByRole("button", { name: "Save and continue" }).click();
 
+  // AI steps: keys can be added later, so skip; keep the default policy and model.
+  await expect(page.getByRole("heading", { name: "AI provider keys" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Key policy" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("radio", { name: /^Hybrid/ }).check();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Default model" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel("Model ID")).toHaveValue("claude-opus-5-5");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+
   await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
 
@@ -82,6 +92,27 @@ test("owner signs in with password and TOTP", async ({ page }) => {
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
   await expect(page.getByRole("link", { name: "Admin" })).toBeVisible();
+
+  // Every admin page renders for the owner (Phase 2 admin console).
+  for (const [path, heading] of [
+    ["/dashboard/admin", "Overview"],
+    ["/dashboard/admin/audit", "Audit log"],
+    ["/dashboard/admin/ai/keys", "Platform keys"],
+    ["/dashboard/admin/ai/policy", "Policy & limits"],
+    ["/dashboard/admin/ai/models", "Models"],
+    ["/dashboard/admin/ai/prices", "Prices"],
+    ["/dashboard/admin/ai/usage", "Usage"],
+    ["/dashboard/settings/api-keys", "API keys"],
+    ["/dashboard/notifications", "Notifications"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible({ timeout: 60_000 });
+  }
+  // The audit log records setup, and the seeded price list is present.
+  await page.goto("/dashboard/admin/audit");
+  await expect(page.getByText("setup.completed")).toBeVisible();
+  await page.goto("/dashboard/admin/ai/prices");
+  await expect(page.getByText("claude-opus-5-5")).toBeVisible();
 });
 
 test("switching to Private blocks a normal user", async ({ browser }) => {

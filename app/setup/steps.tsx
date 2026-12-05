@@ -163,7 +163,7 @@ export function FinishStep() {
   const [pending, startTransition] = useTransition();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" onClick={() => startTransition(async () => { await goToSetupStepAction("access"); refresh(); })}>
+      <Button type="button" variant="outline" onClick={() => startTransition(async () => { await goToSetupStepAction("ai_models"); refresh(); })}>
         Back
       </Button>
       <Button type="button" variant="outline" onClick={refresh}>

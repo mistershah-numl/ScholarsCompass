@@ -132,6 +132,20 @@ export async function beginTotpEnrollment(userId: string): Promise<string> {
   return secret;
 }
 
+/**
+ * The pending secret for the enrolment screen, created if missing. Never replaces an existing
+ * pending secret, so concurrent renders (refresh + prefetch) all show the same QR code.
+ */
+export async function ensurePendingTotpSecret(userId: string): Promise<string> {
+  await db
+    .insert(userTotp)
+    .values({ userId, secret: sealToText(generateTotpSecret(), totpContext(userId)) })
+    .onConflictDoNothing({ target: userTotp.userId });
+  const [row] = await db.select().from(userTotp).where(eq(userTotp.userId, userId));
+  if (!row || row.enabledAt) throw new AccountError("invalid_code", "Two-factor authentication is already enabled.");
+  return openFromText(row.secret, totpContext(userId));
+}
+
 export async function getPendingTotpSecret(userId: string): Promise<string | null> {
   const [row] = await db.select().from(userTotp).where(eq(userTotp.userId, userId));
   if (!row || row.enabledAt) return null;
