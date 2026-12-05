@@ -890,8 +890,8 @@ IDs. A preview dialog lets the user untick sections before copying.
 - The user owns their data. Other users never see anyone else's tracking, notes, drafts, documents or keys.
 - **Admins** can see user data as BUILD_PROMPT §5.2 describes. The privacy page states this plainly, and the key and
   mailbox visibility rules follow BUILD_PROMPT §5.3 and §6A.3.
-- **Account deletion** removes the user's data and files, keeps anonymised payment and audit records, and is
-  irreversible after a 7-day grace period (the user can cancel by signing in during that time).
+- **Account deletion** removes the user's data and files immediately (BUILD_PROMPT §9 wins over the earlier 7-day
+  grace idea; DECISIONS #47) and keeps anonymised usage and payment records plus the audit trail.
 - **AI providers:** the privacy page lists which providers are configured and states that submitted content goes to
   them.
 

@@ -1,66 +1,104 @@
-import { headers } from "next/headers";
 import { Bell } from "lucide-react";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { SiteBrand } from "@/components/site-brand";
+import { AppSidebar, MobileNav, type NavSection } from "@/components/shell/app-sidebar";
+import { ThemeSync } from "@/components/shell/theme-sync";
 import { UserMenu } from "@/components/user-menu";
 import { requireUser } from "@/lib/auth/guards";
 import { unreadNotificationCount } from "@/lib/notifications";
+import { getProfile } from "@/lib/profile";
+import { SIDEBAR_COOKIE } from "@/lib/profile/constants";
 import { logoutAction } from "../(public)/actions";
 
-/**
- * Signed-in frame. Phase 3 replaces this header with the full collapsible
- * sidebar shell; the guard stays the same.
- */
+/** Signed-in app shell (SPEC §C): sidebar, header with notifications and account menu. */
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const pathname = (await headers()).get("x-pathname") ?? "/dashboard";
   const ctx = await requireUser({ next: pathname });
-  const nav = [
-    { href: "/dashboard", label: "Home" },
-    { href: "/dashboard/settings/api-keys", label: "API keys" },
-    { href: "/dashboard/settings/security", label: "Security" },
-    ...(ctx.isAdmin ? [{ href: "/dashboard/admin", label: "Admin" }] : []),
+  const [unread, profile, cookieStore] = await Promise.all([unreadNotificationCount(ctx.user.id), getProfile(ctx.user.id), cookies()]);
+  const sidebarCookie = cookieStore.get(SIDEBAR_COOKIE)?.value;
+  const collapsed = sidebarCookie ? sidebarCookie === "collapsed" : Boolean(profile.preferences.sidebarCollapsed);
+
+  const sections: NavSection[] = [
+    {
+      label: "Main",
+      items: [
+        { href: "/dashboard", label: "Home", icon: "home", exact: true },
+        { href: "/dashboard/profile", label: "Profile", icon: "profile" },
+      ],
+    },
+    {
+      label: "Account",
+      items: [
+        { href: "/dashboard/notifications", label: "Notifications", icon: "bell", badge: unread },
+        { href: "/dashboard/settings/api-keys", label: "API keys", icon: "keys" },
+        { href: "/dashboard/settings", label: "Settings", icon: "settings", exclude: ["/dashboard/settings/api-keys"] },
+      ],
+    },
+    ...(ctx.isAdmin
+      ? [
+          {
+            label: "Admin",
+            items: [
+              { href: "/dashboard/admin", label: "Overview", icon: "overview", exact: true },
+              { href: "/dashboard/admin/users", label: "Users", icon: "users" },
+              { href: "/dashboard/admin/ai", label: "AI", icon: "ai" },
+              { href: "/dashboard/admin/audit", label: "Audit log", icon: "audit" },
+              { href: "/dashboard/admin/access", label: "Access", icon: "access" },
+              { href: "/dashboard/admin/site", label: "Site settings", icon: "site" },
+            ],
+          } satisfies NavSection,
+        ]
+      : []),
   ];
-  const unread = await unreadNotificationCount(ctx.user.id);
+
+  const brand = <SiteBrand settings={ctx.settings} href="/dashboard" />;
+  const footer = profile.onboardedAt ? null : (
+    <Link href="/onboarding" className="block rounded-lg border border-primary/40 bg-primary/5 p-3 text-xs hover:border-primary">
+      <span className="block font-medium">Finish your profile</span>
+      <span className="text-muted-foreground">Step {Math.min(profile.onboardingStep, 4)} of 4</span>
+    </Link>
+  );
+
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="border-b">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4">
-          <SiteBrand settings={ctx.settings} href="/dashboard" />
-          <nav aria-label="Main" className="flex gap-4 text-sm">
-            {nav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href)) ? "page" : undefined}
-                className="text-muted-foreground hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
+    <div className="flex min-h-svh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow">
+        Skip to content
+      </a>
+      <ThemeSync theme={profile.preferences.theme} />
+      <AppSidebar sections={sections} brand={brand} footer={footer} initialCollapsed={collapsed} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <MobileNav sections={sections} brand={brand} footer={footer} />
+          <div className="md:hidden">{brand}</div>
+          <div className="ml-auto flex items-center gap-1">
             <Link
               href="/dashboard/notifications"
               aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-              className="relative rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <Bell className="size-4" aria-hidden="true" />
               {unread ? (
-                <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground" data-testid="unread-count">
+                <span
+                  className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground"
+                  data-testid="unread-count"
+                >
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}
             </Link>
             <UserMenu name={ctx.user.name} email={ctx.user.email} role={ctx.user.role} logout={logoutAction} />
           </div>
-        </div>
-      </header>
-      {ctx.settings.maintenanceMode && ctx.isAdmin ? (
-        <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
-          Maintenance mode is on. Only administrators can use the site.
-        </div>
-      ) : null}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+        </header>
+        {ctx.settings.maintenanceMode && ctx.isAdmin ? (
+          <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+            Maintenance mode is on. Only administrators can use the site.
+          </div>
+        ) : null}
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

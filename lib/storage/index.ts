@@ -1,5 +1,7 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -61,6 +63,24 @@ export async function getObject(key: string): Promise<{ body: Uint8Array; conten
 export async function deleteObject(key: string): Promise<void> {
   const { client, bucket } = s3();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/** Delete every object under a prefix (e.g. `${userId}/` on account deletion). Returns the count. */
+export async function deletePrefix(prefix: string): Promise<number> {
+  if (!prefix.endsWith("/") || prefix.length < 3) throw new Error("Refusing to delete an unsafe prefix.");
+  const { client, bucket } = s3();
+  let deleted = 0;
+  let token: string | undefined;
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
+    const keys = (page.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (keys.length) {
+      await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys, Quiet: true } }));
+      deleted += keys.length;
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
+  return deleted;
 }
 
 export async function signedGetUrl(key: string, seconds = MAX_SIGNED_URL_SECONDS): Promise<string> {

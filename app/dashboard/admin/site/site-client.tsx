@@ -8,8 +8,10 @@ import { Field, fieldAria } from "@/components/forms/field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { useActionForm } from "@/lib/forms/use-action-form";
-import { saveEmailSettingsAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
+import { legalSchema, type LegalSettings } from "@/lib/legal";
+import { saveEmailSettingsAction, saveLegalAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
 import { emailFormSchema, signInFormSchema } from "./schemas";
 
 export function SiteIdentityForm(props: {
@@ -170,6 +172,36 @@ export function SignInOptionsForm({
       </fieldset>
       <div>
         <SubmitButton pending={pending}>Save sign-in options</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function LegalForm({ defaults }: { defaults: LegalSettings }) {
+  const { form, onSubmit, serverError, message, pending } = useActionForm({ schema: legalSchema, action: saveLegalAction, defaultValues: defaults });
+  const e = form.formState.errors;
+  return (
+    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+      <FormAlert error={serverError} message={message} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field id="operatorName" label="Operator (person or organisation)" error={e.operatorName?.message}>
+          <Input {...fieldAria("operatorName", e.operatorName?.message)} {...form.register("operatorName")} />
+        </Field>
+        <Field id="contactEmail" label="Privacy contact email" error={e.contactEmail?.message}>
+          <Input type="email" {...fieldAria("contactEmail", e.contactEmail?.message)} {...form.register("contactEmail")} />
+        </Field>
+        <Field id="jurisdiction" label="Jurisdiction (optional)" error={e.jurisdiction?.message}>
+          <Input placeholder="e.g. Québec, Canada" {...fieldAria("jurisdiction", e.jurisdiction?.message)} {...form.register("jurisdiction")} />
+        </Field>
+      </div>
+      <Field id="privacyExtra" label="Extra privacy text (Markdown, optional)" error={e.privacyExtra?.message} description="Added at the end of /privacy.">
+        <Textarea rows={5} {...fieldAria("privacyExtra", e.privacyExtra?.message, true)} {...form.register("privacyExtra")} />
+      </Field>
+      <Field id="termsExtra" label="Extra terms (Markdown, optional)" error={e.termsExtra?.message} description="Added at the end of /terms.">
+        <Textarea rows={5} {...fieldAria("termsExtra", e.termsExtra?.message, true)} {...form.register("termsExtra")} />
+      </Field>
+      <div>
+        <SubmitButton pending={pending}>Save privacy and terms</SubmitButton>
       </div>
     </form>
   );

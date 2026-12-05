@@ -2,7 +2,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireAdmin } from "@/lib/auth/guards";
 import { getPublicOrigin } from "@/lib/request";
 import { isStorageConfigured } from "@/lib/storage";
-import { EmailSettingsForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
+import Link from "next/link";
+import { parseLegal } from "@/lib/legal";
+import { EmailSettingsForm, LegalForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
 
 export const metadata = { title: "Site settings · Admin" };
 
@@ -65,6 +67,21 @@ export default async function SiteSettingsPage() {
               callbackUrl: `${await getPublicOrigin()}/api/auth/google/callback`,
             }}
           />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Privacy and terms</h2>
+          </CardTitle>
+          <CardDescription>
+            The <Link href="/privacy" className="underline underline-offset-4">privacy</Link> and{" "}
+            <Link href="/terms" className="underline underline-offset-4">terms</Link> pages are generated from this site&apos;s settings (AI providers, prompt logging, key
+            viewing) so they stay accurate. Add your details and any extra text here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LegalForm defaults={parseLegal(s.legal)} />
         </CardContent>
       </Card>
     </div>

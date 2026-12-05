@@ -36,6 +36,13 @@
       "when": 1796490429475,
       "tag": "0004_seed_model_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796494907800,
+      "tag": "0005_profiles",
+      "breakpoints": true
     }
   ]
 }

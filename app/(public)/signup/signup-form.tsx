@@ -40,6 +40,17 @@ export function SignupForm({ invite, turnstileSiteKey, nonce }: { invite?: strin
       <SubmitButton pending={pending} className="w-full">
         Create account
       </SubmitButton>
+      <p className="text-center text-xs text-muted-foreground">
+        By creating an account you agree to the{" "}
+        <a href="/terms" className="underline underline-offset-4">
+          terms
+        </a>{" "}
+        and{" "}
+        <a href="/privacy" className="underline underline-offset-4">
+          privacy policy
+        </a>
+        .
+      </p>
     </form>
   );
 }

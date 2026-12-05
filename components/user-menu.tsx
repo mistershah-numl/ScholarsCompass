@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, Shield, User } from "lucide-react";
+import { ChevronDown, LogOut, Settings, Shield, User, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import {
@@ -41,6 +41,14 @@ export function UserMenu({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/dashboard/profile")}>
+          <UserRound aria-hidden="true" />
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
+          <Settings aria-hidden="true" />
+          Settings
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => router.push("/dashboard/settings/security")}>
           <Shield aria-hidden="true" />
           Security

@@ -4,9 +4,11 @@ import { currentStep, generateTotpCode } from "../lib/auth/totp";
 /**
  * Phase 1 exit check: fresh DB → wizard → owner login with 2FA;
  * switching to Private blocks a normal user.
+ * Phase 3 exit check: signup → onboarding → every field persists after reload.
  */
 const OWNER = { name: "Olive Owner", email: "owner@e2e.test", password: "amber lantern quietly 42" };
 const USER = { name: "Uma User", email: "user@e2e.test", password: "velvet harbor morning 77" };
+const LEARNER = { name: "Lina Learner", email: "learner@e2e.test", password: "copper meadow lantern 19" };
 
 let totpSecret = "";
 let lastStep = -1;
@@ -91,7 +93,7 @@ test("owner signs in with password and TOTP", async ({ page }) => {
   await page.getByLabel("Authentication code").fill(await nextCode());
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
-  await expect(page.getByRole("link", { name: "Admin" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Audit log" })).toBeVisible();
 
   // Every admin page renders for the owner (Phase 2 admin console).
   for (const [path, heading] of [
@@ -115,6 +117,108 @@ test("owner signs in with password and TOTP", async ({ page }) => {
   await expect(page.getByText("claude-opus-5-5")).toBeVisible();
 });
 
+test("a new user completes onboarding and every field persists after reload", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Full name").fill(LEARNER.name);
+  await page.getByLabel("Email").fill(LEARNER.email);
+  await page.getByLabel("Password").fill(LEARNER.password);
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
+
+  // Step 1: about you
+  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel("Preferred name (optional)").fill("Lina");
+  await page.getByLabel("Citizenship").fill("Pakistan");
+  await page.getByLabel("Country of residence").selectOption({ label: "Canada" });
+  await page.getByLabel("City (optional)").fill("Chicoutimi");
+  await page.getByLabel("Time zone").selectOption("America/Toronto");
+  await page.getByRole("button", { name: "Add language" }).click();
+  await page.getByLabel("Language", { exact: true }).fill("Urdu");
+  await page.getByLabel("Level", { exact: true }).selectOption("native");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/step=2/, { timeout: 60_000 });
+
+  await page.goto("/onboarding?step=1");
+  await expect(page.getByLabel("Preferred name (optional)")).toHaveValue("Lina");
+  await expect(page.getByRole("list", { name: "Selected" }).getByText("Pakistan")).toBeVisible();
+  await expect(page.getByLabel("Country of residence")).toHaveValue("CA");
+  await expect(page.getByLabel("City (optional)")).toHaveValue("Chicoutimi");
+  await expect(page.getByLabel("Time zone")).toHaveValue("America/Toronto");
+  await expect(page.getByLabel("Language", { exact: true })).toHaveValue("Urdu");
+  await expect(page.getByLabel("Level", { exact: true })).toHaveValue("native");
+
+  // Step 2: education
+  await page.goto("/onboarding?step=2");
+  await page.getByLabel("Current status").selectOption("undergraduate_graduate");
+  await page.getByRole("button", { name: "Add degree" }).click();
+  await page.getByLabel("Level", { exact: true }).selectOption("bachelor");
+  await page.getByLabel("Field of study").fill("Computer Science");
+  await page.getByLabel("Institution").fill("National University of Modern Languages");
+  await page.getByLabel("Country", { exact: true }).selectOption({ label: "Pakistan" });
+  await page.getByLabel("Start").fill("2019-09");
+  await page.getByLabel("End (or expected)").fill("2023-06");
+  await page.getByLabel("GPA (optional)").fill("3.6");
+  await page.getByRole("button", { name: "Add test" }).click();
+  await page.getByLabel("Overall").fill("7.5");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/step=3/, { timeout: 60_000 });
+
+  await page.goto("/onboarding?step=2");
+  await expect(page.getByLabel("Current status")).toHaveValue("undergraduate_graduate");
+  await expect(page.getByLabel("Level", { exact: true })).toHaveValue("bachelor");
+  await expect(page.getByLabel("Field of study")).toHaveValue("Computer Science");
+  await expect(page.getByLabel("Institution")).toHaveValue("National University of Modern Languages");
+  await expect(page.getByLabel("Country", { exact: true })).toHaveValue("PK");
+  await expect(page.getByLabel("Start")).toHaveValue("2019-09");
+  await expect(page.getByLabel("End (or expected)")).toHaveValue("2023-06");
+  await expect(page.getByLabel("GPA (optional)")).toHaveValue("3.6");
+  await expect(page.getByLabel("Overall")).toHaveValue("7.5");
+
+  // Step 3: goals
+  await page.goto("/onboarding?step=3");
+  await page.getByRole("checkbox", { name: /Research master/ }).check();
+  await page.getByLabel("Fields and topics").fill("IoT security");
+  await page.getByLabel("Fields and topics").press("Enter");
+  await page.getByLabel("Fields and topics").fill("Blockchain");
+  await page.getByLabel("Fields and topics").press("Enter");
+  await page.getByLabel("Target countries").fill("Canada");
+  await page.getByRole("radio", { name: "Fully funded only" }).check();
+  await page.getByLabel("Yearly budget (optional)").fill("12000");
+  await page.getByLabel("Currency").selectOption("CAD");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/step=4/, { timeout: 60_000 });
+
+  await page.goto("/onboarding?step=3");
+  await expect(page.getByRole("checkbox", { name: /Research master/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Remove IoT security" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Blockchain" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Canada" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Fully funded only" })).toBeChecked();
+  await expect(page.getByLabel("Yearly budget (optional)")).toHaveValue("12000");
+  await expect(page.getByLabel("Currency")).toHaveValue("CAD");
+
+  // Step 4: experience and preferences
+  await page.goto("/onboarding?step=4");
+  await page.getByRole("button", { name: "Add skill" }).click();
+  await page.getByLabel("Skill 1", { exact: true }).fill("Python");
+  await page.getByLabel("Research interests (optional)").fill("Securing IoT networks with lightweight cryptography.");
+  await page.getByLabel("GitHub").fill("https://github.com/lina-learner");
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile is ready" })).toBeVisible({ timeout: 60_000 });
+
+  await page.goto("/onboarding?step=4");
+  await expect(page.getByLabel("Skill 1", { exact: true })).toHaveValue("Python");
+  await expect(page.getByLabel("Research interests (optional)")).toHaveValue("Securing IoT networks with lightweight cryptography.");
+  await expect(page.getByLabel("GitHub")).toHaveValue("https://github.com/lina-learner");
+
+  // The dashboard and profile reflect the saved data.
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Welcome, Lina" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("IoT security, Blockchain")).toBeVisible();
+  await page.goto("/dashboard/profile");
+  await expect(page.getByLabel("City (optional)")).toHaveValue("Chicoutimi");
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();
@@ -124,7 +228,7 @@ test("switching to Private blocks a normal user", async ({ browser }) => {
   await user.getByLabel("Email").fill(USER.email);
   await user.getByLabel("Password").fill(USER.password);
   await user.getByRole("button", { name: /create account/i }).click();
-  await expect(user).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+  await expect(user).toHaveURL(/\/onboarding/, { timeout: 60_000 });
 
   // Normal users cannot see admin pages at all.
   const adminRes = await user.goto("/dashboard/admin/access");

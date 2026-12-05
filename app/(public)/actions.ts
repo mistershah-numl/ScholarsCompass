@@ -205,7 +205,7 @@ export async function signupAction(input: unknown): Promise<ActionResult | void>
     }
     throw error;
   }
-  redirect("/dashboard");
+  redirect("/onboarding");
 }
 
 export async function logoutAction(): Promise<void> {

@@ -7,10 +7,10 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phases 0–2 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
-  admin console: overview, user detail with key reveal, audit log, notifications). See PLAN.md.
-- **Next: Phase 3** (app shell, onboarding, profile). Credit pools are defined in SPEC §M (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0004.
+- **Phases 0–3 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+  admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion). See PLAN.md.
+- **Next: Phase 4** (opportunities). Credit pools are defined in SPEC §M (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0005.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -61,6 +61,11 @@ is committed.
   used only by the audited admin reveal). ESLint blocks AI SDK imports elsewhere. Tests swap models with
   `setModelFactoryForTests` and `ai/test` mocks.
 - **Audit queries:** `lib/audit/query.ts` (`listAudit`); admin pages render `components/admin/audit-table.tsx`.
+- **Profile:** `lib/profile` (`getProfile`, `saveOnboardingStep`, `saveProfile`, `profileCompleteness`); schemas in
+  `lib/profile/schemas.ts`, enums in `constants.ts`, countries/time zones in `reference.ts`. Account services
+  (email change, export, delete) in `lib/account`. Legal page text in `lib/legal`.
+- **Shell:** `components/shell/app-sidebar.tsx`; nav items are defined in `app/dashboard/layout.tsx`. Add an item
+  only when its page exists.
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP, shared secret header `x-worker-secret`).
 - **UI:** Tailwind v4 + shadcn/ui (base-nova, Base UI primitives), lucide icons, `next-themes`; gold accent is the

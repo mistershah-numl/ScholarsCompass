@@ -27,7 +27,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const settings = await getSettings();
   const setupDone = isSetupComplete(settings);
   const error = typeof params.error === "string" ? ERRORS[params.error] : undefined;
-  const notice = params.reset === "1" ? "Your password was changed. Sign in with the new one." : undefined;
+  const notice =
+    params.reset === "1"
+      ? "Your password was changed. Sign in with the new one."
+      : params.deleted === "1"
+        ? "Your account and its data were deleted."
+        : params.email === "changed"
+          ? "Your email was changed. Sign in with the new address."
+          : undefined;
   const signupOpen = setupDone && settings.accessMode !== "private";
 
   return (

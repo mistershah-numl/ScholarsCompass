@@ -18,6 +18,9 @@ import { listUserSessions } from "@/lib/auth/sessions";
 import { db } from "@/lib/db";
 import { aiUsage, recoveryCodes, userRoles, users, userTotp } from "@/lib/db/schema";
 import { describeUserAgent, formatDate, formatDateTime } from "@/lib/format";
+import { getProfile, profileCompleteness } from "@/lib/profile";
+import { CURRENT_STATUS_LABELS, DEGREE_TYPE_LABELS, FUNDING_LABELS, type CurrentStatus, type DegreeType, type FundingRequirement } from "@/lib/profile/constants";
+import { countryName } from "@/lib/profile/reference";
 import { AiOverrideSelect, UserKeyActions } from "./user-detail-client";
 
 export const metadata = { title: "User · Admin" };
@@ -79,7 +82,8 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
       .from(recoveryCodes)
       .where(eq(recoveryCodes.userId, id)),
   ]);
-  const spend = await monthSpendByKey(keys.map((k) => k.id));
+  const [spend, profile] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id)]);
+  const strength = profileCompleteness(profile);
   const actor = { id: ctx.user.id, role: ctx.user.role };
   const target = { id: user.id, role: user.role ?? null };
   const canManageKeys = canAdminister(actor, target, "manage_keys").ok;
@@ -126,6 +130,43 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
           <p className="mt-4 text-xs text-muted-foreground">
             Suspend, ban, revoke sessions and role changes are on the <Link href={`/dashboard/admin/users?q=${encodeURIComponent(user.email)}`} className="underline underline-offset-4">users list</Link>.
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Profile and onboarding</h2>
+          </CardTitle>
+          <CardDescription>
+            {profile.onboardedAt ? `Onboarded ${formatDate(profile.onboardedAt)}` : `Onboarding not finished (step ${Math.min(profile.onboardingStep, 4)} of 4)`} · profile
+            strength {strength.percent}%
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Stat label="Status" value={profile.currentStatus ? CURRENT_STATUS_LABELS[profile.currentStatus as CurrentStatus] : "—"} />
+            <Stat label="Citizenship" value={profile.citizenships.map(countryName).join(", ") || "—"} />
+            <Stat label="Lives in" value={[profile.city, profile.residenceCountry ? countryName(profile.residenceCountry) : null].filter(Boolean).join(", ") || "—"} />
+            <Stat label="Time zone" value={profile.timezone ?? "—"} />
+            <Stat label="Looking for" value={profile.degreeTypes.map((d) => DEGREE_TYPE_LABELS[d as DegreeType] ?? d).join(", ") || "—"} />
+            <Stat label="Target countries" value={profile.targetCountries.map(countryName).join(", ") || "—"} />
+            <Stat label="Topics" value={profile.topics.join(", ") || "—"} />
+            <Stat label="Funding" value={profile.fundingRequirement ? FUNDING_LABELS[profile.fundingRequirement as FundingRequirement] : "—"} />
+            <Stat label="Degrees / tests / skills" value={`${profile.education.length} / ${profile.testScores.length} / ${profile.skills.length}`} />
+            <Stat label="Experience / publications / awards" value={`${profile.experiences.length} / ${profile.publications.length} / ${profile.awards.length}`} />
+          </dl>
+          {profile.education.length ? (
+            <ul className="mt-4 grid gap-1 text-sm">
+              {profile.education.map((d, i) => (
+                <li key={i}>
+                  {d.field}, {d.institution}
+                  {d.end ? ` (${d.end})` : ""}
+                  {d.gpa ? ` · GPA ${d.gpa}${d.gpaScale === "percent" ? "%" : `/${d.gpaScale}`}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </CardContent>
       </Card>
 

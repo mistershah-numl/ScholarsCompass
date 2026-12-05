@@ -1,11 +1,15 @@
 import { config } from "dotenv";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Only the disposable test database is taken from .env; tests never see the app's own DB URLs.
 const { TEST_DATABASE_URL } = config({ quiet: true }).parsed ?? {};
 
 export default defineConfig({
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    alias: { "server-only": fileURLToPath(new URL("./tests/stubs/server-only.ts", import.meta.url)) },
+  },
   test: {
     environment: "node",
     include: ["**/*.test.ts", "**/*.test.mjs"],

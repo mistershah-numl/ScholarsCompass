@@ -66,8 +66,18 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 | ☐ `credit_ledger` (pools) — waits for SPEC | — |
 | ☑ Tests: ciphertext ≠ plaintext, rotation, hybrid matrix, no-fallback, caps/budgets, price_missing, audit filters/CSV; E2E wizard + admin pages | `lib/ai/*.test.ts`, `tests/integration/ai.test.ts`, `lib/audit/filters.test.ts`, `e2e/` |
 
-## Phase 3 — App shell, onboarding, profile, settings ☐ (SPEC)
+## Phase 3 — App shell, onboarding, profile, settings ☑ (SPEC)
 Sidebar (collapsible, mobile drawer), 4-step onboarding **(SPEC fields)**, profile, settings, theme, `/privacy` + `/terms` templates bound to settings, Delete my account. E2E: signup → onboarding → reload persists every field.
+
+| Done | Where |
+|---|---|
+| ☑ `profiles` + `email_change_tokens` tables (migration 0005), `app_settings.legal` | `lib/db/schema/profile.ts` |
+| ☑ Sidebar shell (collapsible, cookie-backed; mobile drawer), theme sync | `components/shell/*`, `app/dashboard/layout.tsx` |
+| ☑ 4-step onboarding, resumable, forward-only progress | `app/onboarding/page.tsx`, `components/profile/profile-forms.tsx`, `lib/profile/*` |
+| ☑ Profile page with strength score; admin user detail shows profile | `app/dashboard/profile/*` |
+| ☑ Settings: account (name, email change by link), notifications, appearance, data (export, delete account) | `app/dashboard/settings/*`, `lib/account/index.ts` |
+| ☑ `/privacy` and `/terms` generated from settings; editable extras in Site settings | `lib/legal/*`, `app/(public)/{privacy,terms}` |
+| ☑ Tests: schema units, legal units, profile/account integration, onboarding persistence E2E | `tests/integration/profile.test.ts`, `e2e/` |
 
 ## Phase 4 — Opportunities ☐ (SPEC)
 Schema (opportunities, programs/scholarships views, saved items, statuses), SSRF-guarded link verifier, grounded discovery via `resolveSearch`, open-now date checks, dedup constraints + merge, filters, detail, Kanban (`@dnd-kit`, keyboard), bulk actions, deadlines page. Fixed-date filtering test, repeat-run no-duplicate test.

@@ -14,6 +14,7 @@ import { scrubString } from "@/lib/security/redact";
 import { getSettings, readSettingsFresh, updateSettings } from "@/lib/settings";
 import { IdentityError, identitySchema, saveIdentity } from "@/lib/site/identity";
 import { TURNSTILE_CONTEXT } from "@/lib/turnstile";
+import { legalSchema } from "@/lib/legal";
 import { emailFormSchema, signInFormSchema } from "./schemas";
 
 const PATH = "/dashboard/admin/site";
@@ -111,4 +112,13 @@ export async function saveSignInOptionsAction(input: unknown): Promise<ActionRes
     "settings.sign_in_options_update",
   );
   return ok(undefined, "Sign-in options saved.");
+}
+
+/** Operator details and extra text for /privacy and /terms (BP §9). */
+export async function saveLegalAction(input: unknown): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const parsed = legalSchema.safeParse(input);
+  if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error.issues));
+  await updateSettings({ legal: parsed.data }, auditActor(ctx), await getRequestMeta(), "settings.legal");
+  return ok(undefined, "Privacy and terms saved.");
 }

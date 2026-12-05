@@ -158,3 +158,25 @@ Routine technical choices made during the build, with reasons. Newest last.
     Impersonation stays in Phase 10. Prompt bodies are stored only when "Store full prompts" is on.
 43. **Notifications are in-app only for now** (bell with unread count, `/dashboard/notifications`). Email delivery
     of notifications comes with the notification preferences in a later phase.
+
+44. **Profile list fields are typed jsonb arrays** (languages, education, test scores, skills, links, experiences,
+    publications, awards), validated by the Zod schemas in `lib/profile/schemas.ts` on every write. Simple lists
+    used for matching (citizenships, target countries, topics, degree types, intakes, study languages) are `text[]`
+    so later phases can query them with array operators.
+45. **Onboarding progress only moves forward.** `profiles.onboarding_step` is set with `greatest(current, step+1)`
+    and `onboarded_at` with `coalesce`, so editing an earlier step never sends the user back or resets completion.
+    Users can leave with "Finish later"; the dashboard shows a resume card.
+46. **The sidebar lists only pages that exist.** Future features (opportunities, professors, documents…) appear as
+    their phases land. No placeholder links. Sidebar state is a cookie so the server renders it without a flash.
+47. **Account deletion is immediate** (BUILD_PROMPT §9), not the 7-day grace in SPEC draft 1 (now corrected). It
+    needs the password, plus a 2FA code when enabled, and typing DELETE. The owner cannot delete their own account
+    (transfer ownership first). Files under `{userId}/` are removed from storage, owned rows cascade, `ai_usage`
+    keeps anonymised rows, and the `account.deleted` audit event keeps the actor email for accountability.
+48. **Email change needs a confirmation link**, so it is available only when email delivery is configured. The old
+    address gets a notice; confirming signs out every session. Links are single-use, expire after one hour, and
+    a newer request invalidates older ones.
+49. **Privacy and terms pages are generated from live settings** (key reveal, prompt logging and retention, the
+    configured AI providers, storage, email, Google sign-in, Turnstile) plus operator details and extra Markdown
+    from Site settings. They are templates, not legal advice.
+50. **Deferred from Phase 3:** CV upload and parsing to pre-fill the profile (Phase 7, documents), ORCID/DOI import
+    (Phase 5 clients), projects quick-add (Phase 8).
