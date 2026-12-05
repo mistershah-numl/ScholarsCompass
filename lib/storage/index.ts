@@ -1,0 +1,90 @@
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { getEnv } from "@/lib/env";
+
+/**
+ * S3-compatible object storage (Cloudflare R2, AWS S3, MinIO). Buckets are
+ * private; files are served through the app or via short-lived signed URLs.
+ * Files never go into the database (BP §1A).
+ */
+export const MAX_SIGNED_URL_SECONDS = 300;
+
+let client: S3Client | undefined;
+
+export function isStorageConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY);
+}
+
+function s3(): { client: S3Client; bucket: string } {
+  const env = getEnv();
+  if (!isStorageConfigured()) throw new StorageNotConfiguredError();
+  client ??= new S3Client({
+    region: env.S3_REGION || "auto",
+    endpoint: env.S3_ENDPOINT,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE,
+    credentials: { accessKeyId: env.S3_ACCESS_KEY_ID!, secretAccessKey: env.S3_SECRET_ACCESS_KEY! },
+  });
+  return { client, bucket: env.S3_BUCKET! };
+}
+
+export class StorageNotConfiguredError extends Error {
+  constructor() {
+    super("File storage is not configured on this instance.");
+    this.name = "StorageNotConfiguredError";
+  }
+}
+
+export async function putObject(key: string, body: Uint8Array, contentType: string): Promise<void> {
+  const { client, bucket } = s3();
+  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
+}
+
+export async function getObject(key: string): Promise<{ body: Uint8Array; contentType: string | undefined } | null> {
+  const { client, bucket } = s3();
+  try {
+    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!res.Body) return null;
+    return { body: await res.Body.transformToByteArray(), contentType: res.ContentType };
+  } catch (error) {
+    if ((error as { name?: string }).name === "NoSuchKey") return null;
+    throw error;
+  }
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  const { client, bucket } = s3();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+export async function signedGetUrl(key: string, seconds = MAX_SIGNED_URL_SECONDS): Promise<string> {
+  const { client, bucket } = s3();
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+    expiresIn: Math.min(seconds, MAX_SIGNED_URL_SECONDS),
+  });
+}
+
+export type ServiceHealth = { status: "ok" | "error" | "not_configured"; message: string; latencyMs?: number };
+
+export async function checkStorage(): Promise<ServiceHealth> {
+  if (!isStorageConfigured()) {
+    return { status: "not_configured", message: "No S3-compatible bucket is configured (S3_* variables)." };
+  }
+  const started = Date.now();
+  try {
+    const { client, bucket } = s3();
+    await client.send(new HeadBucketCommand({ Bucket: bucket }), { abortSignal: AbortSignal.timeout(8000) });
+    return { status: "ok", message: `Bucket "${bucket}" is reachable.`, latencyMs: Date.now() - started };
+  } catch (error) {
+    const name = (error as { name?: string }).name ?? "Error";
+    const hint =
+      name === "NotFound" ? "the bucket does not exist" : name === "Forbidden" ? "the credentials were rejected" : "the endpoint did not respond";
+    return { status: "error", message: `Storage check failed: ${hint}.`, latencyMs: Date.now() - started };
+  }
+}

@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 /**
- * Static security headers (§8.5). The nonce-based Content-Security-Policy is
- * set per request in proxy.ts (Phase 1), because nonces must be unique per
- * response.
+ * Static security headers (BP 8.5). The nonce-based Content-Security-Policy is
+ * set per request in proxy.ts, because nonces must be unique per response.
  */
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
@@ -17,11 +16,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components / Partial Prerendering are off: a prerendered static shell
+  // cannot carry the per-request CSP nonce required by BP section 8.5 (see DECISIONS).
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["pino", "pino-pretty", "pg", "ws"],
+  serverExternalPackages: ["pino", "pino-pretty", "pg", "ws", "@node-rs/argon2"],
   turbopack: {
     rules: {
       "*.css": {

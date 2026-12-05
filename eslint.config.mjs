@@ -27,10 +27,10 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-imports": ["error", { patterns: [DB_DRIVER_PATTERNS] }] },
   },
   {
-    files: ["lib/db/**", "scripts/db/**", "tests/**", "**/*.test.ts"],
+    files: ["lib/db/**", "scripts/db/**", "tests/**", "e2e/global-setup.ts", "**/*.test.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: [AI_SDK_PATTERNS] }] },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "drizzle/**", "workers/**/node_modules/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "drizzle/**", "workers/**/node_modules/**", "test-results/**", "playwright-report/**"]),
 ]);
 
 export default eslintConfig;

@@ -51,3 +51,59 @@ Routine technical choices made during the build, with reasons. Newest last.
     injects the direct string under that name, so Vercel deployments need no manual copying.
 19. **Vitest reads only `TEST_DATABASE_URL` from `.env`**, never the app's own database URLs, so tests cannot touch
     the dev or production branch by accident.
+
+## Phase 1
+
+20. **Cache Components and Partial Prefetching are off** (supersedes the first half of #1). The Next docs state
+    that nonce-based CSP is incompatible with partial prerendering: a prerendered shell cannot carry a
+    per-request nonce. BP §8.5 requires a nonce CSP, so every page renders per request (`dynamic = "force-dynamic"`
+    in the root layout). The pages are auth-gated and personal anyway, so static shells would gain little.
+21. **First-party auth instead of Auth.js v5.** Auth.js v5 is still a beta, and its credentials provider only works
+    with JWT sessions. BP requires DB sessions that can be listed and revoked. The pieces are small and audited
+    building blocks:
+    - passwords: argon2id via `@node-rs/argon2`, using the OWASP parameters (19 MiB, t=2, p=1)
+    - sessions: rows keyed by the SHA-256 of a random 256-bit token, so a database leak cannot be replayed; 30-day
+      sliding expiry
+    - TOTP: `otpauth`, with a ±1 step window and replay rejection stored per user
+    - Google OAuth: `arctic`, with PKCE and state cookies
+    `sessions` also holds what BP calls `sessions_meta` (IP, user agent, last seen, MFA time), so there is one
+    table instead of two.
+22. **Session cookie** is `__Host-sc_session` in production (Secure, HttpOnly, SameSite=Lax, Path=/) and
+    `sc_session` over plain-HTTP localhost.
+23. **TOTP secrets and every settings secret are sealed with AES-256-GCM.** This covers the Google, Turnstile,
+    Resend and SMTP secrets. The sealing context (for example `totp:<userId>`) is bound as additional
+    authenticated data, so a sealed value cannot be copied to another row or field. Each value records its key
+    version, which Phase 2 needs for master-key rotation.
+24. **CSP keeps `style-src 'unsafe-inline'`.** Base UI positions popovers with inline `style` attributes, and nonces
+    cannot cover attributes. Scripts are strictly nonce-based with `strict-dynamic`, and script injection is
+    the main threat a CSP guards against.
+25. **Access modes in practice.**
+    - Invite-only restricts registration only. Accounts created earlier keep their access, because they were
+      admitted under the rules in force at the time.
+    - Allowlist mode re-checks the allowlist on every request, per the BP §3 table.
+    - Private and allowlist revoke a blocked user's session the first time they hit the block page.
+    - Owner and admins are never locked out by access mode or maintenance. Suspension and ban apply to everyone.
+26. **Setup wizard steps 4–6** (AI keys, key policy, models) arrive with the key system in Phase 2. The Phase 1
+    wizard is token, owner, owner 2FA, identity, access mode, and health. The step is derived from real state, so a
+    refresh resumes exactly where you left off.
+27. **The setup token proof is a signed one-hour cookie** scoped to `/setup`. Once setup completes, `/setup`
+    returns 404 and the proxy caches the completed state. `pnpm admin:reset-setup` reopens the wizard.
+28. **Audit log immutability is enforced in Postgres.** Triggers reject UPDATE, DELETE and TRUNCATE on
+    `audit_events`. Retention jobs (Phase 11) and test resets delete inside a transaction after
+    `SET LOCAL scholar_compass.audit_purge = 'on'`, and UPDATE is never allowed. Audit rows store actor email and
+    role as text with no foreign keys, so they survive account deletion.
+29. **Rate limiting uses a fixed window in Postgres by default**, with Upstash REST when `UPSTASH_REDIS_REST_*` is
+    set. Login is limited per email and per IP; signup, password reset, MFA, the setup token and test emails are
+    limited too.
+30. **Email sits behind an interface (Resend over `fetch`, or SMTP via nodemailer)**, configured in Admin, Site.
+    While nothing is configured, "forgot password" says so plainly and points to `pnpm admin:reset-password`.
+    It never pretends a message was sent.
+31. **Sensitive actions need fresh 2FA (within 10 minutes):** disabling 2FA, regenerating recovery codes, changing
+    roles, and revoking all sessions. Server actions return `code: "fresh_mfa_required"`, and the client sends the
+    user to `/two-factor/verify` and back.
+32. **CLI recovery tools** connect with the app's own `db` and write audit events with actor `cli`. They are:
+    `admin:create`, `admin:promote`, `admin:reset-2fa`, `admin:reset-setup`, `admin:reset-password`, and
+    `db:backup` (pg_dump, gzip, then the storage bucket, or `./backups` when no bucket is set).
+33. **E2E tests run a real Next server against `TEST_DATABASE_URL`** with throwaway secrets generated per run.
+    The global setup migrates and wipes the database. Locally `pnpm e2e` uses `next dev`; CI sets `E2E_PROD=1`
+    to serve the production build.

@@ -3,8 +3,8 @@
 Discover academic opportunities, track applications and professor outreach, and tailor your CV with AI.
 You deploy it, open the site, and finish setup in the browser by pasting your own API keys.
 
-> **Project status:** early build. Phase 0 (scaffold) is complete. The setup wizard and accounts arrive in
-> Phase 1. See `docs/PLAN.md`.
+> **Project status:** early build. Phases 0–1 are complete: setup wizard, accounts with two-factor
+> authentication, roles, and access modes. AI features come next. See `docs/PLAN.md`.
 
 There are two ways to run it:
 
@@ -75,7 +75,25 @@ version is below.
 2. In **Settings → Environment Variables**, add every variable from `.env.example` that has a value in your
    `.env`, using the `main` branch strings for the database.
 3. Run `pnpm db:migrate` once against `main`, with `DIRECT_DATABASE_URL` set to the `main` direct string.
-4. Deploy, then open your site. You will be sent to `/setup`. The wizard ships in Phase 1.
+4. Deploy, then open your site. You will be sent to `/setup`. See **First-time setup** below.
+
+---
+
+## First-time setup (both paths)
+
+1. Open your site. Every page sends you to `/setup` until setup is finished.
+2. Enter your `SETUP_TOKEN`. This proves you are the person who deployed the site.
+3. Create the **owner** account: your name, email and a password of at least 12 characters.
+4. Turn on two-factor authentication. Scan the QR code with an authenticator app such as Google
+   Authenticator, 1Password or Aegis, then enter the 6-digit code. **Save the 10 recovery codes** somewhere
+   safe. Each one works once if you lose your phone.
+5. Set the site name, support email, default currency and, if storage is configured, a logo.
+6. Choose who can use the site: **Private** (only you), **Invite-only**, **Allowlist** (for example
+   `*.youruni.edu`) or **Public**. You can change this later in **Admin → Access**.
+7. Review the health check and press **Finish setup**. `/setup` is then locked for good.
+
+Email (for password resets), Google sign-in and Cloudflare Turnstile are optional. Set them up in
+**Admin → Site settings**.
 
 ---
 
@@ -119,6 +137,7 @@ pnpm dev          # development server
 pnpm typecheck    # type checking
 pnpm lint         # linting, including architecture guardrails
 pnpm test         # unit tests; DB tests run when TEST_DATABASE_URL is set
+pnpm e2e          # browser tests; WIPES the TEST_DATABASE_URL database first
 pnpm build        # production build
 ```
 
@@ -127,6 +146,18 @@ are.
 
 ## Recovery
 
-- **Database:** Neon keeps point-in-time history, so use **Restore** in the Neon console first. A `pnpm db:backup`
-  script that dumps to your storage bucket arrives in Phase 1, and a nightly compose backup arrives in Phase 11.
+Run these from the project folder with the production `.env` loaded. For Docker, use
+`docker compose exec app ...`, which arrives with the Phase 11 ops image. Every `admin:*` command is recorded in
+the audit log.
+
+| Problem | Command |
+|---|---|
+| Lost your phone and your recovery codes | `pnpm admin:reset-2fa you@example.com`. Sign in with your password and set up 2FA again. |
+| Forgot your password and email is not configured | `pnpm admin:reset-password you@example.com`. Prints a one-time reset link. |
+| Need another administrator | `pnpm admin:promote person@example.com`, or `pnpm admin:create person@example.com "Full Name"` |
+| Need to rerun the setup wizard | `pnpm admin:reset-setup`. Existing accounts are kept. |
+| Back up the database now | `pnpm db:backup`. Needs `pg_dump`. Writes to your bucket, or to `./backups`. |
+
+- **Database:** Neon keeps point-in-time history, so use **Restore** in the Neon console first. A nightly compose
+  backup arrives in Phase 11.
 - **Lost `KEY_ENCRYPTION_SECRET`:** stored API keys cannot be decrypted. Re-enter them after setting a new secret.

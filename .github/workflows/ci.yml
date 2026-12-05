@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   app:
-    name: Typecheck, lint, test, build
+    name: Typecheck, lint, test, build, E2E
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -43,6 +43,18 @@ jobs:
         env:
           DATABASE_URL: postgres://ci:ci@localhost:5432/scholar_compass_test
       - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests (production build, disposable database)
+        run: pnpm e2e
+        env:
+          E2E_PROD: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
 
   compose:
     name: Compose file is valid

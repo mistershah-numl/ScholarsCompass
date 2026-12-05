@@ -30,23 +30,24 @@ Legend: ☐ to do · ◐ in progress · ☑ done
 | ☑ CI: typecheck/lint/test/migrate/build, compose validation, worker smoke test | `.github/workflows/ci.yml` |
 | ☑ CLAUDE.md, README skeleton, DECISIONS | `CLAUDE.md`, `README.md`, `docs/DECISIONS.md` |
 
-## Phase 1 — Setup wizard, auth, roles, access modes ☐
+## Phase 1 — Setup wizard, auth, roles, access modes ☑
 
 | Task | Files |
 |---|---|
-| Schema: `users` (citext email), `accounts`, `sessions`, `verification_tokens`, `user_roles`, `user_totp`, `sessions_meta`, `app_settings` (single row, versioned), `invites`, `allowlist_entries`, `audit_events`, `notifications` | `lib/db/schema/{auth,settings,audit,notifications}.ts`, migration |
-| Auth.js v5: credentials (argon2id), optional Google OAuth, DB sessions | `lib/auth/{config,password,session}.ts`, `app/api/auth/[...nextauth]/route.ts` |
-| TOTP 2FA (enrol, verify, recovery codes), mandatory for owner/admin; "fresh 2FA within 10 min" helper | `lib/auth/totp.ts`, `app/(auth)/two-factor/*` |
-| `requireUser/requireAdmin/requireOwner`, `ctx` object; admin routes 404 for non-admins | `lib/authz/*` |
-| Settings service with cached version (instant Private/maintenance switch) | `lib/settings/*` |
-| `proxy.ts`: nonce CSP, setup redirect, maintenance, access-mode gate | `proxy.ts` |
-| `/setup` wizard steps 1–3 and 7–8 (owner + 2FA, identity, access mode, storage/LaTeX health, lock). Steps 4–6 (keys, policy, models) are wired in Phase 2 | `app/setup/*` |
-| Sign-up / login / logout / password reset (email behind interface; honest "not configured") | `app/(auth)/*`, `lib/email/*` |
-| Access modes: private / invite-only / allowlist / public (+Turnstile), suspend/ban page, maintenance page | `app/(status)/*`, `lib/access/*` |
-| Sessions UI: list + revoke | `app/dashboard/settings/security/*` |
-| Rate limiting (Postgres limiter default, Upstash optional) on login/signup/reset | `lib/rate-limit/*` |
-| CLI: `admin:create`, `admin:promote`, `admin:reset-2fa`, `admin:reset-setup`, `db:backup` | `scripts/admin/*`, `scripts/db/backup.ts` |
-| Tests: wizard flow, setup lock → 404, Private blocks user, role checks; Playwright bootstrap | `tests/`, `e2e/`, `playwright.config.ts` |
+| ☑ Schema: `users` (citext email), `user_roles` (single owner by unique index), `sessions` (incl. meta), `user_totp`, `recovery_codes`, `oauth_accounts`, `password_reset_tokens`, `app_settings` (single row, versioned), `invites`, `allowlist_entries`, `audit_events` (immutable via triggers), `notifications`, `rate_limits` | `lib/db/schema/{auth,settings,audit}.ts`, `drizzle/0001_*`, `drizzle/0002_*` |
+| ☑ First-party auth: argon2id, DB sessions (hashed tokens), optional Google OAuth (DECISIONS #21) | `lib/auth/*`, `app/api/auth/google/*` |
+| ☑ TOTP 2FA (enrol, verify, replay protection, recovery codes), mandatory for owner/admin; fresh-2FA helper | `lib/auth/{totp,recovery-codes,service}.ts`, `app/(public)/two-factor/*`, `app/(public)/login/two-factor` |
+| ☑ `requireUser/requireAdmin/requireOwner`; admin routes 404 for non-admins | `lib/auth/guards.ts` |
+| ☑ Settings service (versioned, audited diff, secrets masked) | `lib/settings/index.ts`, `lib/audit/index.ts` |
+| ☑ `proxy.ts`: nonce CSP, setup redirect | `proxy.ts`, `lib/security/csp.ts` |
+| ☑ `/setup` wizard: token → owner → owner 2FA → identity → access mode → health → lock (AI steps in Phase 2) | `app/setup/*`, `lib/setup/index.ts` |
+| ☑ Sign-up / login / logout / password reset (email via Resend or SMTP; honest "not configured") | `app/(public)/*`, `lib/email/*` |
+| ☑ Access modes private / invite-only / allowlist / public (+Turnstile), maintenance, suspend/ban pages | `lib/access/*`, `app/(public)/{private,maintenance,suspended}` |
+| ☑ Admin: Access (mode, maintenance, invites, allowlist, feature flags), Users (suspend/ban/reactivate/sign out/roles), Site (identity, logo, email, Google, Turnstile) | `app/dashboard/admin/*` |
+| ☑ Sessions UI: list + revoke; change password; recovery codes; disable 2FA | `app/dashboard/settings/security/*` |
+| ☑ Rate limiting (Postgres default, Upstash optional) | `lib/rate-limit/index.ts` |
+| ☑ CLI: `admin:create`, `admin:promote`, `admin:reset-2fa`, `admin:reset-setup`, `admin:reset-password`, `db:backup` | `scripts/admin/*`, `scripts/db/backup.ts` |
+| ☑ Tests: unit (policy, crypto, TOTP, CSP, grants, roles, uploads), DB integration (single owner, invites under concurrency, TOTP replay, sessions, reset tokens, audit immutability, settings versioning, rate limits), Playwright exit check | `**/*.test.ts`, `tests/integration/auth.test.ts`, `e2e/setup-and-access.spec.ts`, `playwright.config.ts` |
 
 ## Phase 2 — AI key system ☐
 

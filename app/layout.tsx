@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { ThemeProvider } from "@/components/theme-provider";
+import { getSettings } from "@/lib/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,18 +15,28 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// The display name is configurable in admin settings (Phase 1); this is only
-// the fallback used before setup completes.
-export const metadata: Metadata = {
-  title: "Scholar Compass",
-  description: "Discover academic opportunities, track outreach, and tailor your CV.",
-};
+// Every page renders per request: the CSP nonce differs on each response (BP 8.5).
+export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export async function generateMetadata(): Promise<Metadata> {
+  let siteName = "Scholar Compass";
+  try {
+    siteName = (await getSettings()).siteName;
+  } catch {
+    // Database unreachable: keep the default title; the page itself shows the error.
+  }
+  return {
+    title: { default: siteName, template: `%s · ${siteName}` },
+    description: "Discover academic opportunities, track outreach, and tailor your CV.",
+  };
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider nonce={nonce}>{children}</ThemeProvider>
       </body>
     </html>
   );

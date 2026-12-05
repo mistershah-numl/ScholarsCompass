@@ -99,6 +99,10 @@ export const envSchema = z
     LATEX_WORKER_URL: optionalUrl,
     LATEX_WORKER_SECRET: optionalString,
 
+    // Rate limiting: Postgres by default, Upstash Redis when both are set
+    UPSTASH_REDIS_REST_URL: optionalUrl,
+    UPSTASH_REDIS_REST_TOKEN: optionalString,
+
     // Observability
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     SENTRY_DSN: optionalUrl,

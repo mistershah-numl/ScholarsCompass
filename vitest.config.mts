@@ -11,7 +11,11 @@ export default defineConfig({
     include: ["**/*.test.ts", "**/*.test.mjs"],
     exclude: ["node_modules/**", ".next/**", "e2e/**"],
     env: TEST_DATABASE_URL && !process.env.TEST_DATABASE_URL ? { TEST_DATABASE_URL } : {},
-    // Integration tests touching the DB share one database; keep them serial.
+    setupFiles: ["./tests/setup-env.ts"],
+    globalSetup: ["./tests/global-setup.ts"],
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
+    // Integration tests share one database; keep files serial.
     fileParallelism: false,
   },
 });
