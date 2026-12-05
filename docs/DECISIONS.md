@@ -44,3 +44,10 @@ Routine technical choices made during the build, with reasons. Newest last.
     first use them (Phase 4/5), so nothing in the stack is a placeholder.
 16. **shadcn/ui "base-nova" style (Base UI primitives)** is what the current shadcn CLI generates. Its `cn` helper
     comes from the `cn` package published by the shadcn-ui org.
+17. **TLS is pinned to `sslmode=verify-full` for the `pg` driver** (migrations, tests, self-host runtime).
+    `pg` 8 already treats `require` as `verify-full`, but pg 9 will switch to libpq semantics where `require` skips
+    certificate checks. `lib/db/url.ts` rewrites `require` so an upgrade can never silently weaken TLS.
+18. **`DATABASE_URL_UNPOOLED` is accepted as an alias for `DIRECT_DATABASE_URL`.** The Vercel-Neon integration
+    injects the direct string under that name, so Vercel deployments need no manual copying.
+19. **Vitest reads only `TEST_DATABASE_URL` from `.env`**, never the app's own database URLs, so tests cannot touch
+    the dev or production branch by accident.

@@ -5,6 +5,7 @@ import pg from "pg";
 import ws from "ws";
 import { getEnv } from "@/lib/env";
 import * as schema from "@/lib/db/schema";
+import { withStrictSsl } from "@/lib/db/url";
 
 /**
  * The ONLY place in the codebase that opens a database connection (§1A).
@@ -25,7 +26,7 @@ const globalForDb = globalThis as unknown as { __scholarCompassDb?: DbHandle };
 function createDb(): DbHandle {
   const env = getEnv();
   if (env.DB_DRIVER === "node-postgres") {
-    const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
+    const pool = new pg.Pool({ connectionString: withStrictSsl(env.DATABASE_URL), max: 10 });
     return { db: drizzleNodePg(pool, { schema }), close: () => pool.end() };
   }
   neonConfig.webSocketConstructor = ws;

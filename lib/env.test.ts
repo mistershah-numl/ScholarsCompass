@@ -42,6 +42,11 @@ describe("parseEnv", () => {
     expect(issuesOf(valid({ DIRECT_DATABASE_URL: undefined })).join()).toMatch(/DIRECT_DATABASE_URL/);
   });
 
+  it("accepts the Vercel integration name DATABASE_URL_UNPOOLED", () => {
+    const env = parseEnv(valid({ DIRECT_DATABASE_URL: undefined, DATABASE_URL_UNPOOLED: neonDirect }));
+    expect(env.DIRECT_DATABASE_URL).toBe(neonDirect);
+  });
+
   it("allows plain local URLs with the node-postgres driver", () => {
     const env = parseEnv(
       valid({ DB_DRIVER: "node-postgres", DATABASE_URL: "postgres://app:pw@postgres:5432/app", DIRECT_DATABASE_URL: undefined }),

@@ -9,6 +9,7 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 - **Phase 0 (scaffold): done.** See PLAN.md.
 - **Next: Phase 1** (setup wizard, auth, roles, access modes).
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations applied to `dev`.
 - **Blocker for Phase 3+:** `docs/SPEC.md` is not in the repo yet.
 
 ## Commands

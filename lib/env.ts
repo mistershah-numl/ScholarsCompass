@@ -153,7 +153,9 @@ export class EnvValidationError extends Error {
 
 /** Parse an env-like record. Never echoes secret values in error messages. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // The Vercel-Neon integration injects the direct string as DATABASE_URL_UNPOOLED.
+  const normalized = { ...source, DIRECT_DATABASE_URL: source.DIRECT_DATABASE_URL || source.DATABASE_URL_UNPOOLED };
+  const result = envSchema.safeParse(normalized);
   if (!result.success) {
     throw new EnvValidationError(
       result.error.issues.map((issue) => {

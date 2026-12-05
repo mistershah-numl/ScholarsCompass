@@ -6,6 +6,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { withStrictSsl } from "@/lib/db/url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -14,7 +15,7 @@ describe.skipIf(!url)("database migrations", () => {
   let pool: pg.Pool;
 
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url, max: 1 });
+    pool = new pg.Pool({ connectionString: withStrictSsl(url!), max: 1 });
     await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   }, 60_000);
 
