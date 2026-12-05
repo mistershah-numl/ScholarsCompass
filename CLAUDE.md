@@ -9,9 +9,10 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 - **Phases 0–2 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console: overview, user detail with key reveal, audit log, notifications). See PLAN.md.
-- **Next: Phase 3** (app shell, onboarding, profile). `credit_ledger` waits for SPEC credit pools.
+- **Next: Phase 3** (app shell, onboarding, profile). Credit pools are defined in SPEC §M (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
 - Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0004.
-- **Blocker for Phase 3+:** `docs/SPEC.md` is not in the repo yet.
+- `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
+  still change; check it before building a feature it covers.
 
 ## Commands
 
