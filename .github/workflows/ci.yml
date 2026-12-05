@@ -86,15 +86,16 @@ jobs:
         run: test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/compile -d '{}')" = "401"
       - name: Valid document compiles to PDF
         run: |
-          curl -sf -X POST localhost:8080/compile \
+          # JSON needs each LaTeX backslash escaped as \\ (a bare \d or \e is invalid JSON and the worker returns 400).
+          curl -sS --fail-with-body -X POST localhost:8080/compile \
             -H 'x-worker-secret: ci-secret-0123456789abcdefghij' -H 'content-type: application/json' \
-            -d '{"main":"main.tex","files":{"main.tex":{"text":"\documentclass{article}\begin{document}Hello CI\end{document}"}}}' \
+            -d '{"main":"main.tex","files":{"main.tex":{"text":"\\documentclass{article}\\begin{document}Hello CI\\end{document}"}}}' \
             | python3 -c 'import sys,json,base64; r=json.load(sys.stdin); assert r["ok"], r; assert base64.b64decode(r["pdfBase64"]).startswith(b"%PDF"); print("PDF ok")'
       - name: Shell escape and absolute reads are blocked
         run: |
           code=$(curl -s -o out.json -w '%{http_code}' -X POST localhost:8080/compile \
             -H 'x-worker-secret: ci-secret-0123456789abcdefghij' -H 'content-type: application/json' \
-            -d '{"main":"main.tex","files":{"main.tex":{"text":"\documentclass{article}\begin{document}\immediate\write18{touch /tmp/pwned}\input{/etc/passwd}\end{document}"}}}')
+            -d '{"main":"main.tex","files":{"main.tex":{"text":"\\documentclass{article}\\begin{document}\\immediate\\write18{touch /tmp/pwned}\\input{/etc/passwd}\\end{document}"}}}')
           cat out.json | head -c 600; echo
           test "$code" = "422"
           docker exec latex sh -c 'test ! -e /tmp/pwned'
