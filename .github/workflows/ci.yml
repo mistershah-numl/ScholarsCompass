@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: scholar_compass_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d scholar_compass_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Disposable CI database. In a Neon setup, point this at the `test` branch instead.
+      TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/scholar_compass_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Migrations apply cleanly through the CLI script
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/scholar_compass_test
+      - run: pnpm build
+
+  compose:
+    name: Compose file is valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml with placeholder values
+        run: |
+          cp .env.compose.example .env
+          sed -i 's/^\(POSTGRES_PASSWORD\|MINIO_ROOT_USER\|MINIO_ROOT_PASSWORD\|AUTH_SECRET\|KEY_ENCRYPTION_SECRET\|SETUP_TOKEN\|LATEX_WORKER_SECRET\)=$/\1=ci-placeholder/' .env
+          docker compose config --quiet
+          docker compose --profile https config --quiet
+
+  latex-worker:
+    name: LaTeX worker compiles a document
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build worker (medium TeX Live scheme to keep CI fast)
+        run: docker build --build-arg TEXLIVE_IMAGE=texlive/texlive:latest-medium -t latex-worker workers/latex
+      - name: Run worker with the production sandbox flags
+        run: |
+          docker run -d --name latex -p 8080:8080 \
+            -e LATEX_WORKER_SECRET=ci-secret-0123456789abcdefghij \
+            --read-only --tmpfs /tmp:size=256m,mode=1777 --memory 1g --cpus 1 --cap-drop ALL \
+            --security-opt no-new-privileges:true latex-worker
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+      - name: Unauthorized requests are rejected
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/compile -d '{}')" = "401"
+      - name: Valid document compiles to PDF
+        run: |
+          curl -sf -X POST localhost:8080/compile \
+            -H 'x-worker-secret: ci-secret-0123456789abcdefghij' -H 'content-type: application/json' \
+            -d '{"main":"main.tex","files":{"main.tex":{"text":"\documentclass{article}\begin{document}Hello CI\end{document}"}}}' \
+            | python3 -c 'import sys,json,base64; r=json.load(sys.stdin); assert r["ok"], r; assert base64.b64decode(r["pdfBase64"]).startswith(b"%PDF"); print("PDF ok")'
+      - name: Shell escape and absolute reads are blocked
+        run: |
+          code=$(curl -s -o out.json -w '%{http_code}' -X POST localhost:8080/compile \
+            -H 'x-worker-secret: ci-secret-0123456789abcdefghij' -H 'content-type: application/json' \
+            -d '{"main":"main.tex","files":{"main.tex":{"text":"\documentclass{article}\begin{document}\immediate\write18{touch /tmp/pwned}\input{/etc/passwd}\end{document}"}}}')
+          cat out.json | head -c 600; echo
+          test "$code" = "422"
+          docker exec latex sh -c 'test ! -e /tmp/pwned'
+      - if: always()
+        run: docker logs latex | tail -50

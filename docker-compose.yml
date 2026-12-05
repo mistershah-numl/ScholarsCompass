@@ -1,0 +1,159 @@
+# Scholar Compass self-host stack (BUILD_PROMPT §1, path B).
+#
+#   cp .env.compose.example .env           # then fill in every value
+#   docker compose up -d --build           # app on http://localhost:3000
+#   docker compose --profile https up -d   # adds Caddy with automatic HTTPS for $DOMAIN
+#
+# Networks:
+#   data  - internal only: postgres, minio, app
+#   latex - internal only: latex worker, app (the worker has NO internet access)
+#   edge  - app egress (AI/search providers) and Caddy
+
+name: scholar-compass
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scholar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-scholar_compass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - miniodata:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: create the private bucket (no anonymous access).
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-scholar-compass}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD} &&
+      mc mb --ignore-existing local/$${S3_BUCKET} &&
+      mc anonymous set none local/$${S3_BUCKET}"
+    networks: [data]
+    restart: "no"
+
+  latex:
+    build:
+      context: ./workers/latex
+      args:
+        TEXLIVE_IMAGE: ${TEXLIVE_IMAGE:-texlive/texlive:latest-full}
+    restart: unless-stopped
+    environment:
+      LATEX_WORKER_SECRET: ${LATEX_WORKER_SECRET:?set LATEX_WORKER_SECRET in .env}
+      COMPILE_TIMEOUT_MS: ${LATEX_COMPILE_TIMEOUT_MS:-60000}
+      MAX_CONCURRENT: ${LATEX_MAX_CONCURRENT:-2}
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [latex]
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DB_DRIVER: node-postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-scholar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-scholar_compass}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DB_DRIVER: node-postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-scholar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-scholar_compass}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      KEY_ENCRYPTION_SECRET: ${KEY_ENCRYPTION_SECRET:?set KEY_ENCRYPTION_SECRET in .env}
+      SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN in .env}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: ${S3_BUCKET:-scholar-compass}
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_FORCE_PATH_STYLE: "true"
+      LATEX_WORKER_URL: http://latex:8080
+      LATEX_WORKER_SECRET: ${LATEX_WORKER_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      latex:
+        condition: service_started
+    ports:
+      - "${APP_BIND:-127.0.0.1}:3000:3000"
+    networks: [data, latex, edge]
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [app]
+    networks: [edge]
+
+networks:
+  data:
+    internal: true
+  latex:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  miniodata:
+  caddydata:
+  caddyconfig:

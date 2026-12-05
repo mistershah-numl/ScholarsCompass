@@ -1,0 +1,6 @@
+# Automatic HTTPS for the self-hosted stack. Set DOMAIN in .env and point its
+# DNS A/AAAA record at this server before starting the `https` profile.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

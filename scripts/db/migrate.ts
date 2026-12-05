@@ -1,0 +1,34 @@
+/**
+ * pnpm db:migrate
+ *
+ * Applies versioned Drizzle migrations from ./drizzle using the DIRECT
+ * connection string (DIRECT_DATABASE_URL), falling back to DATABASE_URL for
+ * self-hosted Postgres where there is no pooler.
+ */
+import "dotenv/config";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import pg from "pg";
+
+async function main() {
+  const url = process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL;
+  if (!url) {
+    console.error("DIRECT_DATABASE_URL (or DATABASE_URL) must be set to run migrations.");
+    process.exit(1);
+  }
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  try {
+    const started = Date.now();
+    await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+    console.log(`Migrations applied in ${Date.now() - started} ms.`);
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  // Strip any credentials that might appear in driver errors.
+  console.error("Migration failed:", message.replace(/\/\/[^@\s]+@/g, "//[REDACTED]@"));
+  process.exit(1);
+});

@@ -1,0 +1,95 @@
+# Scholar Compass — Build Plan
+
+Source of truth: `docs/BUILD_PROMPT.md` (BP) and `docs/SPEC.md` (SPEC). Where they conflict, BP wins.
+
+> **Status of inputs.** `docs/SPEC.md` is **not in the repository yet**. Phases 0–2 are fully specified by BP
+> and can proceed. Phases 3+ depend on SPEC sections (onboarding fields, §C app shell, §E saving, §F link
+> rules, §M plans, §Q acceptance scenarios, the conceptual data model, visual direction). Items marked
+> **(SPEC)** below need it before they can be built faithfully.
+
+Legend: ☐ to do · ◐ in progress · ☑ done
+
+---
+
+## Phase 0 — Scaffold ☑
+
+| Task | Files |
+|---|---|
+| ☑ Next.js 16 (App Router, TS strict, Cache Components), pnpm | `package.json`, `next.config.ts`, `tsconfig.json` |
+| ☑ Tailwind v4 + shadcn/ui + lucide, light/dark, gold accent tokens | `app/globals.css`, `components.json`, `components/theme-provider.tsx` |
+| ☑ Env validation (zod), refuses to boot on missing/weak secrets | `lib/env.ts`, `instrumentation.ts`, `instrumentation-node.ts`, `scripts/env-check.ts` |
+| ☑ Drizzle + Neon WebSocket driver, `node-postgres` switch, single `db` | `lib/db/index.ts`, `lib/db/schema/index.ts`, `drizzle.config.ts` |
+| ☑ First migration: vector, pg_trgm, citext, pgcrypto | `drizzle/0000_enable_extensions.sql`, `scripts/db/migrate.ts` |
+| ☑ Health endpoint (cold-start tolerant) | `app/api/health/route.ts`, `lib/db/health.ts` |
+| ☑ Pino logger with secret scrubbing | `lib/logger.ts`, `lib/security/redact.ts` |
+| ☑ Static security headers (HSTS, XFO, Referrer, Permissions) | `next.config.ts` |
+| ☑ ESLint guardrails: AI SDKs only in `lib/ai`, DB drivers only in `lib/db` | `eslint.config.mjs` |
+| ☑ Vitest unit + DB integration tests | `vitest.config.mts`, `**/*.test.ts`, `tests/integration/` |
+| ☑ LaTeX worker (sandboxed latexmk, shared secret, limits) | `workers/latex/*` |
+| ☑ Docker: app image, compose (Postgres+pgvector, MinIO, LaTeX, migrate, Caddy) | `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `.env.compose.example` |
+| ☑ CI: typecheck/lint/test/migrate/build, compose validation, worker smoke test | `.github/workflows/ci.yml` |
+| ☑ CLAUDE.md, README skeleton, DECISIONS | `CLAUDE.md`, `README.md`, `docs/DECISIONS.md` |
+
+## Phase 1 — Setup wizard, auth, roles, access modes ☐
+
+| Task | Files |
+|---|---|
+| Schema: `users` (citext email), `accounts`, `sessions`, `verification_tokens`, `user_roles`, `user_totp`, `sessions_meta`, `app_settings` (single row, versioned), `invites`, `allowlist_entries`, `audit_events`, `notifications` | `lib/db/schema/{auth,settings,audit,notifications}.ts`, migration |
+| Auth.js v5: credentials (argon2id), optional Google OAuth, DB sessions | `lib/auth/{config,password,session}.ts`, `app/api/auth/[...nextauth]/route.ts` |
+| TOTP 2FA (enrol, verify, recovery codes), mandatory for owner/admin; "fresh 2FA within 10 min" helper | `lib/auth/totp.ts`, `app/(auth)/two-factor/*` |
+| `requireUser/requireAdmin/requireOwner`, `ctx` object; admin routes 404 for non-admins | `lib/authz/*` |
+| Settings service with cached version (instant Private/maintenance switch) | `lib/settings/*` |
+| `proxy.ts`: nonce CSP, setup redirect, maintenance, access-mode gate | `proxy.ts` |
+| `/setup` wizard steps 1–3 and 7–8 (owner + 2FA, identity, access mode, storage/LaTeX health, lock). Steps 4–6 (keys, policy, models) are wired in Phase 2 | `app/setup/*` |
+| Sign-up / login / logout / password reset (email behind interface; honest "not configured") | `app/(auth)/*`, `lib/email/*` |
+| Access modes: private / invite-only / allowlist / public (+Turnstile), suspend/ban page, maintenance page | `app/(status)/*`, `lib/access/*` |
+| Sessions UI: list + revoke | `app/dashboard/settings/security/*` |
+| Rate limiting (Postgres limiter default, Upstash optional) on login/signup/reset | `lib/rate-limit/*` |
+| CLI: `admin:create`, `admin:promote`, `admin:reset-2fa`, `admin:reset-setup`, `db:backup` | `scripts/admin/*`, `scripts/db/backup.ts` |
+| Tests: wizard flow, setup lock → 404, Private blocks user, role checks; Playwright bootstrap | `tests/`, `e2e/`, `playwright.config.ts` |
+
+## Phase 2 — AI key system ☐
+
+| Task | Files |
+|---|---|
+| AES-256-GCM envelope encryption, `key_version`, `keys:rotate-master` | `lib/crypto/keys.ts`, `scripts/keys/rotate-master.ts` |
+| Schema: `api_keys`, `model_configs`, `model_prices`, `ai_usage`, `ai_logs`, `credit_ledger` (pools) | `lib/db/schema/ai.ts` |
+| Provider abstraction + `resolveClient` / `resolveSearch` (platform / BYOK / hybrid, per-user overrides) | `lib/ai/providers.ts`, `lib/ai/policy.ts`, `lib/ai/search/*` |
+| Key test calls per provider (Anthropic, OpenAI, Google, OpenRouter, Groq, Tavily, Brave, Serper, Exa); auto-invalidate on 401/403 + notify | `lib/ai/test-key.ts` |
+| Usage logging, cost estimate, spend caps, global budget, per-user daily limits | `lib/ai/usage.ts`, `lib/ai/budget.ts` |
+| Settings → API Keys page (add/test/relabel/default/cap/delete, usage table, disclosure) | `app/dashboard/settings/api-keys/*` |
+| Setup wizard steps 4–6; Admin → AI (policy, models, prices) minimal pages | `app/setup/*`, `app/dashboard/admin/ai/*` |
+| Tests: ciphertext ≠ plaintext, rotation, hybrid policy matrix, no-fallback rule | `lib/ai/*.test.ts` |
+
+## Phase 3 — App shell, onboarding, profile, settings ☐ (SPEC)
+Sidebar (collapsible, mobile drawer), 4-step onboarding **(SPEC fields)**, profile, settings, theme, `/privacy` + `/terms` templates bound to settings, Delete my account. E2E: signup → onboarding → reload persists every field.
+
+## Phase 4 — Opportunities ☐ (SPEC)
+Schema (opportunities, programs/scholarships views, saved items, statuses), SSRF-guarded link verifier, grounded discovery via `resolveSearch`, open-now date checks, dedup constraints + merge, filters, detail, Kanban (`@dnd-kit`, keyboard), bulk actions, deadlines page. Fixed-date filtering test, repeat-run no-duplicate test.
+
+## Phase 5 — Professors + Deep Research Engine ☐ (SPEC)
+Inngest setup; research pipeline steps (brief → fan-out → multi-provider search → deep fetch + headless worker `workers/fetch` → Zod extraction → affiliation/email/activity/link verification → pgvector + keyword + recruiting scoring → dedup/already-contacted filter → report); `embeddings`, `research_runs`; OpenAlex/Semantic Scholar/DBLP/ORCID clients; professor tabs/statuses/detail, email drafting, Mark Sent, weekly re-verification. Recorded-fixture tests.
+
+## Phase 5b — Mailbox import ☐
+Gmail + Graph OAuth (encrypted tokens), sent-mail scan, thread/reply/bounce classification, follow-up recommendations, XLSX/CSV export (`exceljs`). Fixture mailbox tests.
+
+## Phase 6 — Contextual AI + Coach ☐ (SPEC)
+Opportunity/professor chats with controlled tools, Markdown rendering (sanitised), Copy Context, Coach with separate credit pool, BYOK accounting tests, tool-safety tests.
+
+## Phase 7 — Documents & OCR ☐ (SPEC)
+S3 storage service (signed URLs ≤ 5 min, `/{userId}/...` keys, magic-byte checks), parsing (unpdf, mammoth, tex), LLM OCR + Force OCR, library UI, custom "Other" labels. Fixture extraction tests.
+
+## Phase 8 — Projects & CV system ☐ (SPEC)
+50/50 workspace, bidirectional linking, tailoring, immutable versions, compile via worker, repair loop, preview/rename/download, email drafts, notes. Problematic-LaTeX fixture suite.
+
+## Phase 9 — Plans & payments ☐ (SPEC §M)
+Plans (amount + currency), receiving accounts (admin records, QR upload), two-step apply, proof upload, admin review, transactional idempotent approval, ledger. Concurrency double-approve test.
+
+## Phase 10 — God's Eye admin ☐
+Overview KPIs + charts + activity feed, users table + detail tabs, impersonation, key reveal (password + TOTP + reason, 30 s, audited, user-visible history), AI logs, catalog CRUD/merge, system health/jobs/danger zone, audit log.
+
+## Phase 11 — Automation & hardening ☐
+Inngest crons (auto-recommendations, retention, budget alerts, weekly backup, re-verification), nightly `pg_dump` in compose, §8 checklist, IDOR suite for every resource, a11y (Lighthouse ≥ 95), performance, full Playwright suite.
+
+## Phase 12 — Handover ☐
+README for both deploy paths verified from clean machine, ops runbook (backup/restore, key rotation, adding providers), screenshots.

@@ -1,0 +1,179 @@
+import { z } from "zod";
+
+/**
+ * Bootstrap environment validation.
+ *
+ * Env vars hold ONLY bootstrap secrets and infrastructure endpoints.
+ * Everything a product owner configures (site name, providers, models,
+ * prices, access mode, ...) lives in the database (app_settings).
+ */
+
+const WEAK_SECRETS = new Set([
+  "changeme",
+  "change-me",
+  "secret",
+  "password",
+  "test",
+  "development",
+  "your-secret-here",
+]);
+
+function isWeakSecret(value: string): boolean {
+  const lowered = value.toLowerCase();
+  if (WEAK_SECRETS.has(lowered)) return true;
+  if (lowered.startsWith("replace") || lowered.startsWith("your-")) return true;
+  // A single repeated character, e.g. "aaaaaaaa..."
+  if (/^(.)\1+$/.test(value)) return true;
+  // Too few distinct characters to carry real entropy.
+  return new Set(value).size < 10;
+}
+
+const strongSecret = (name: string, minLength: number) =>
+  z
+    .string({ error: `${name} is required` })
+    .min(minLength, `${name} must be at least ${minLength} characters`)
+    .refine((v) => !isWeakSecret(v), `${name} is too weak; generate a random value`);
+
+const base64Key32 = z
+  .string({ error: "KEY_ENCRYPTION_SECRET is required" })
+  .refine((v) => {
+    try {
+      return Buffer.from(v, "base64").length === 32 && /^[A-Za-z0-9+/]+={0,2}$/.test(v);
+    } catch {
+      return false;
+    }
+  }, "KEY_ENCRYPTION_SECRET must be exactly 32 random bytes encoded as base64 (openssl rand -base64 32)")
+  .refine((v) => !isWeakSecret(Buffer.from(v, "base64").toString("hex")), "KEY_ENCRYPTION_SECRET is too weak");
+
+const postgresUrl = (name: string) =>
+  z
+    .string({ error: `${name} is required` })
+    .refine((v) => /^postgres(ql)?:\/\//.test(v), `${name} must be a postgres:// connection string`);
+
+function hasSslRequire(url: string): boolean {
+  try {
+    return new URL(url).searchParams.get("sslmode") === "require";
+  } catch {
+    return false;
+  }
+}
+
+const optionalUrl = z
+  .string()
+  .url()
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
+const optionalString = z
+  .string()
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    APP_URL: optionalUrl,
+
+    // Database (§1A)
+    DB_DRIVER: z.enum(["neon", "node-postgres"]).default("neon"),
+    DATABASE_URL: postgresUrl("DATABASE_URL"),
+    DIRECT_DATABASE_URL: postgresUrl("DIRECT_DATABASE_URL").optional(),
+
+    // Bootstrap secrets (§8.11)
+    AUTH_SECRET: strongSecret("AUTH_SECRET", 32),
+    KEY_ENCRYPTION_SECRET: base64Key32,
+    SETUP_TOKEN: strongSecret("SETUP_TOKEN", 16),
+
+    // Object storage (S3-compatible: R2 / S3 / MinIO)
+    S3_ENDPOINT: optionalUrl,
+    S3_REGION: optionalString,
+    S3_BUCKET: optionalString,
+    S3_ACCESS_KEY_ID: optionalString,
+    S3_SECRET_ACCESS_KEY: optionalString,
+    S3_FORCE_PATH_STYLE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+
+    // LaTeX compile worker
+    LATEX_WORKER_URL: optionalUrl,
+    LATEX_WORKER_SECRET: optionalString,
+
+    // Observability
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    SENTRY_DSN: optionalUrl,
+  })
+  .superRefine((env, ctx) => {
+    if (env.DB_DRIVER === "neon") {
+      if (!hasSslRequire(env.DATABASE_URL)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "DATABASE_URL must include sslmode=require when DB_DRIVER=neon",
+        });
+      }
+      if (!env.DIRECT_DATABASE_URL) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["DIRECT_DATABASE_URL"],
+          message: "DIRECT_DATABASE_URL is required when DB_DRIVER=neon (Neon direct connection string)",
+        });
+      } else if (!hasSslRequire(env.DIRECT_DATABASE_URL)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["DIRECT_DATABASE_URL"],
+          message: "DIRECT_DATABASE_URL must include sslmode=require when DB_DRIVER=neon",
+        });
+      }
+    }
+    if (env.LATEX_WORKER_URL && !env.LATEX_WORKER_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["LATEX_WORKER_SECRET"],
+        message: "LATEX_WORKER_SECRET is required when LATEX_WORKER_URL is set",
+      });
+    }
+    if (env.LATEX_WORKER_SECRET && isWeakSecret(env.LATEX_WORKER_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["LATEX_WORKER_SECRET"],
+        message: "LATEX_WORKER_SECRET is too weak; generate a random value",
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+export class EnvValidationError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`Invalid environment configuration:\n${issues.map((i) => `  - ${i}`).join("\n")}`);
+    this.name = "EnvValidationError";
+  }
+}
+
+/** Parse an env-like record. Never echoes secret values in error messages. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    throw new EnvValidationError(
+      result.error.issues.map((issue) => {
+        const key = issue.path.join(".") || "(root)";
+        return `${key}: ${issue.message}`;
+      }),
+    );
+  }
+  return result.data;
+}
+
+let cached: Env | undefined;
+
+/** Validated env for the running process. Throws EnvValidationError if invalid. */
+export function getEnv(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
+}
+
+/** Test helper: drop the cached env so the next getEnv() re-reads process.env. */
+export function resetEnvCache(): void {
+  cached = undefined;
+}
