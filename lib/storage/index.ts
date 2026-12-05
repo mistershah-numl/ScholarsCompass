@@ -79,12 +79,23 @@ export async function checkStorage(): Promise<ServiceHealth> {
   const started = Date.now();
   try {
     const { client, bucket } = s3();
-    await client.send(new HeadBucketCommand({ Bucket: bucket }), { abortSignal: AbortSignal.timeout(8000) });
-    return { status: "ok", message: `Bucket "${bucket}" is reachable.`, latencyMs: Date.now() - started };
+    const signal = () => ({ abortSignal: AbortSignal.timeout(8000) });
+    await client.send(new HeadBucketCommand({ Bucket: bucket }), signal());
+    // Reaching the bucket is not enough: a read-only key passes HeadBucket but cannot upload.
+    const probe = `healthcheck/probe-${Date.now()}`;
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: probe, Body: "ok", ContentType: "text/plain" }), signal());
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: probe }), signal());
+    return { status: "ok", message: `Bucket "${bucket}" is reachable and writable.`, latencyMs: Date.now() - started };
   } catch (error) {
     const name = (error as { name?: string }).name ?? "Error";
     const hint =
-      name === "NotFound" ? "the bucket does not exist" : name === "Forbidden" ? "the credentials were rejected" : "the endpoint did not respond";
+      name === "NotFound" || name === "NoSuchBucket"
+        ? "the bucket does not exist"
+        : name === "AccessDenied"
+          ? "the key cannot write to the bucket (it needs read and write permission)"
+          : name === "Forbidden" || name === "InvalidAccessKeyId" || name === "SignatureDoesNotMatch"
+            ? "the credentials were rejected"
+            : "the endpoint did not respond";
     return { status: "error", message: `Storage check failed: ${hint}.`, latencyMs: Date.now() - started };
   }
 }
