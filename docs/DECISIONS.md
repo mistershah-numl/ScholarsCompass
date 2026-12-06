@@ -180,3 +180,30 @@ Routine technical choices made during the build, with reasons. Newest last.
     from Site settings. They are templates, not legal advice.
 50. **Deferred from Phase 3:** CV upload and parsing to pre-fill the profile (Phase 7, documents), ORCID/DOI import
     (Phase 5 clients), projects quick-add (Phase 8).
+
+51. **Discovery runs in the request's `after()` callback until Inngest lands (Phase 5).** `after()` is best-effort,
+    so runs write a heartbeat; a sweeper marks runs with no heartbeat for 15 minutes as failed. One active run per
+    user is enforced by a partial unique index. Budgets (queries, results per query, pages read) are code constants
+    for quick and deep runs; they become admin settings with the research engine.
+52. **Discovery results are grounded.** An extracted fact is kept only if its supporting quote literally appears in
+    the fetched page text. Deadline quotes must contain the year, and contact emails must appear on the page. A
+    result with no verifiable deadline and no rolling statement is skipped as "no dates"; one whose deadlines are
+    all past is skipped as "closed". Listing/aggregator sites are skipped; only official pages become records.
+    Every skipped page is shown with its reason.
+53. **Deduplication uses two keys:** a normalised URL key and a normalised title+institution key, each with a
+    partial unique index (catalog rows that are not merged; private rows per owner). Repeat runs refresh the existing
+    row and record field changes in `opportunity_history` instead of inserting. Admin merge moves saves, reports,
+    personal deadlines and history to the kept record and marks the other with `merged_into` (kept, not deleted);
+    an undo for merges is deferred.
+54. **Outbound fetches go through `lib/net/safe-fetch.ts`.** DNS answers are checked against private, loopback,
+    link-local, CGNAT, metadata and IPv4-mapped IPv6 ranges for every connection, including each redirect; only
+    ports 80/443; bounded time and size; robots.txt honoured; requests to one host are throttled.
+55. **Deadline storage:** deadlines are stored as instants, computed from the official local date (and time if
+    given) in the institution's time zone; a date without a time ends at 23:59:59 local. "Open now",
+    "closing soon" (14 days) and "closed" are computed at query time in SQL and mirrored by a pure TS function that
+    the fixed-date test compares against.
+56. **Calendar feed tokens are stored hashed** (SHA-256); the feed URL is shown once and can be regenerated or
+    turned off. The feed lives under `/api`, which the proxy does not touch, and needs only the token.
+57. **Deferred from Phase 4:** credit charging for discovery (Phase 6/9 ledger); embedding-based fit (keyword fit for
+    now; Phase 5); weekly scheduled link re-checks, daily closing-soon notifications and auto-recommendations
+    (Phase 11 crons); opportunity chat (Phase 6); reading PDFs linked from official pages (Phase 7).

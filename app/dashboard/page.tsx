@@ -5,6 +5,10 @@ import { requireUser } from "@/lib/auth/guards";
 import { getProfile, profileCompleteness } from "@/lib/profile";
 import { DEGREE_TYPE_LABELS, FUNDING_LABELS, type DegreeType, type FundingRequirement } from "@/lib/profile/constants";
 import { countryName } from "@/lib/profile/reference";
+import { listDeadlines } from "@/lib/deadlines";
+import { pipelineCounts } from "@/lib/opportunities";
+import { BOARD_COLUMNS, BOARD_COLUMN_LABELS } from "@/lib/opportunities/constants";
+import { countdownLabel, daysUntil } from "@/lib/opportunities/dates";
 
 export const metadata = { title: "Dashboard" };
 
@@ -13,6 +17,10 @@ export default async function DashboardPage() {
   const profile = await getProfile(ctx.user.id);
   const firstName = profile.preferredName || ctx.user.name.split(" ")[0];
   const completeness = profileCompleteness(profile);
+  const now = new Date();
+  const [deadlines, pipeline] = await Promise.all([listDeadlines(ctx.user.id, { since: now }), pipelineCounts(ctx.user.id)]);
+  const upcoming = deadlines.filter((d) => !d.snoozedUntil || d.snoozedUntil <= now).slice(0, 5);
+  const tracked = Object.values(pipeline).reduce((a, b) => a + b, 0);
 
   return (
     <div className="grid gap-6">
@@ -98,14 +106,77 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Next deadlines</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {upcoming.length ? (
+              <ul className="grid gap-2">
+                {upcoming.map((d) => (
+                  <li key={d.key} className="flex justify-between gap-3">
+                    {d.href ? (
+                      <Link href={d.href} className="min-w-0 truncate underline-offset-4 hover:underline">
+                        {d.title}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 truncate">{d.title}</span>
+                    )}
+                    <span className={daysUntil(d.dueAt, now) < 7 ? "shrink-0 font-medium text-destructive" : "shrink-0 text-muted-foreground"}>{countdownLabel(d.dueAt, now)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">No upcoming deadlines. They appear when you save opportunities with dates or add your own.</p>
+            )}
+            <Link href="/dashboard/deadlines" className="mt-1 font-medium underline underline-offset-4">
+              All deadlines
+            </Link>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Applications</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {tracked ? (
+              <dl className="grid grid-cols-3 gap-2">
+                {BOARD_COLUMNS.map((c) => (
+                  <div key={c} className="rounded-lg border p-2">
+                    <dt className="text-xs text-muted-foreground">{BOARD_COLUMN_LABELS[c]}</dt>
+                    <dd className="text-lg font-semibold">{pipeline[c] ?? 0}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-muted-foreground">Nothing tracked yet. Run discovery or add an opportunity by hand.</p>
+            )}
+            <div className="mt-1 flex gap-4">
+              <Link href="/dashboard/opportunities" className="font-medium underline underline-offset-4">
+                Find opportunities
+              </Link>
+              {tracked ? (
+                <Link href="/dashboard/applications" className="font-medium underline underline-offset-4">
+                  Open the board
+                </Link>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Opportunities, professors and deadlines</h2>
+            <h2>Coming later</h2>
           </CardTitle>
           <CardDescription>
-            Discovery, application tracking, professor outreach and CV tailoring aren&apos;t available on this site yet. They will show up here and in
-            the sidebar as they are turned on. Nothing has been pre-filled for you.
+            Professor finding and outreach, CV tailoring, documents and the AI coach aren&apos;t available on this site yet. They will show up in the sidebar as they are turned on.
           </CardDescription>
         </CardHeader>
         {!ctx.user.totpEnabled ? (

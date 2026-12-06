@@ -19,6 +19,13 @@ export const LIMITS = {
   emailTest: { limit: 5, windowSeconds: 60 * 60 },
   keyTest: { limit: 30, windowSeconds: 60 * 60 },
   keyReveal: { limit: 10, windowSeconds: 60 * 60 },
+  discoveryRun: { limit: 10, windowSeconds: 60 * 60 },
+  fetchDetails: { limit: 20, windowSeconds: 60 * 60 },
+  /** SPEC §F.4: Re-check now, once per hour per item (per user). */
+  recheckItem: { limit: 1, windowSeconds: 60 * 60 },
+  recheckUser: { limit: 30, windowSeconds: 60 * 60 },
+  report: { limit: 20, windowSeconds: 60 * 60 },
+  csvExport: { limit: 30, windowSeconds: 60 * 60 },
 } as const;
 
 async function upstash(key: string, windowSeconds: number): Promise<number> {

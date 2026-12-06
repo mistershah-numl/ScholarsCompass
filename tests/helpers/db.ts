@@ -15,7 +15,7 @@ export async function resetDatabase(): Promise<void> {
     // audit_events is append-only; the retention flag allows DELETE in this transaction only.
     await tx.execute(sql`set local scholar_compass.audit_purge = 'on'`);
     await tx.execute(sql`delete from audit_events`);
-    await tx.execute(sql`truncate users, invites, allowlist_entries, rate_limits, notifications, api_keys, model_configs, ai_usage, ai_logs cascade`);
+    await tx.execute(sql`truncate users, invites, allowlist_entries, rate_limits, notifications, api_keys, model_configs, ai_usage, ai_logs, opportunities, universities, research_runs cascade`);
     await tx.execute(sql`delete from app_settings`);
     await tx.execute(sql`insert into app_settings (id) values (1)`);
   });

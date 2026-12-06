@@ -79,8 +79,22 @@ Sidebar (collapsible, mobile drawer), 4-step onboarding **(SPEC fields)**, profi
 | ☑ `/privacy` and `/terms` generated from settings; editable extras in Site settings | `lib/legal/*`, `app/(public)/{privacy,terms}` |
 | ☑ Tests: schema units, legal units, profile/account integration, onboarding persistence E2E | `tests/integration/profile.test.ts`, `e2e/` |
 
-## Phase 4 — Opportunities ☐ (SPEC)
+## Phase 4 — Opportunities ☑ (SPEC)
 Schema (opportunities, programs/scholarships views, saved items, statuses), SSRF-guarded link verifier, grounded discovery via `resolveSearch`, open-now date checks, dedup constraints + merge, filters, detail, Kanban (`@dnd-kit`, keyboard), bulk actions, deadlines page. Fixed-date filtering test, repeat-run no-duplicate test.
+
+| Done | Where |
+|---|---|
+| ☑ Schema (migration 0006): universities, opportunities (+ deadlines, history, reports, dismissals), saved items, application events, research runs, personal deadlines, deadline marks, calendar feeds; partial unique dedup indexes | `lib/db/schema/opportunities.ts`, `drizzle/0006_opportunities.sql` |
+| ☑ Date rules: local deadline → instant (23:59:59 in the institution's zone, DST-safe), open state in SQL and TS | `lib/opportunities/dates.ts`, `lib/opportunities/index.ts` |
+| ☑ SSRF-guarded fetch (every resolved IP checked, manual redirects, size/time caps), robots.txt, soft-404 detection | `lib/net/*` |
+| ☑ Grounded discovery runs (brief → queries → search → read → verify → rank), budgets, cancel, skipped-with-reason list, refresh of existing catalog rows | `lib/discovery/opportunities.ts`, `app/dashboard/opportunities/runs/*`, `app/api/runs/[id]` |
+| ☑ Fetch details for a pasted link (grounded fill-in), manual add/edit/delete of private items | `lib/discovery/fetch-details.ts`, `app/dashboard/opportunities/{new,[id]/edit}` |
+| ☑ Discover / Catalog / Saved tabs, filters, cards or table, detail page with evidence, fit and eligibility | `app/dashboard/opportunities/*`, `components/opportunities/*` |
+| ☑ Applications: Kanban (drag + keyboard), list, archive, bulk actions, checklist, notes, CSV export | `app/dashboard/applications/*`, `components/opportunities/{kanban,applications-list,tracking-panel}.tsx` |
+| ☑ Deadlines: grouped list, month grid, personal deadlines, done/snooze, per-item .ics and a private calendar feed | `app/dashboard/deadlines/*`, `lib/deadlines/*`, `app/api/calendar/[token]` |
+| ☑ Reports, suggested edits, catalog suggestions; admin Catalog (queue, records, duplicates, merge, re-check) | `lib/opportunities/admin.ts`, `app/dashboard/admin/catalog/*` |
+| ☑ Link re-check (on demand) with saver notifications | `lib/opportunities/link-check.ts` |
+| ☑ Tests: fixed-date states/filters, upsert and repeat-run no-duplicates, one active run, IDOR, merge; SSRF/robots/html units; E2E add → applications → deadlines and admin catalog render | `tests/integration/opportunities.test.ts`, `lib/net/net.test.ts`, `lib/opportunities/dates.test.ts`, `e2e/` |
 
 ## Phase 5 — Professors + Deep Research Engine ☐ (SPEC)
 Inngest setup; research pipeline steps (brief → fan-out → multi-provider search → deep fetch + headless worker `workers/fetch` → Zod extraction → affiliation/email/activity/link verification → pgvector + keyword + recruiting scoring → dedup/already-contacted filter → report); `embeddings`, `research_runs`; OpenAlex/Semantic Scholar/DBLP/ORCID clients; professor tabs/statuses/detail, email drafting, Mark Sent, weekly re-verification. Recorded-fixture tests.

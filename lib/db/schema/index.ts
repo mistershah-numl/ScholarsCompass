@@ -8,3 +8,4 @@ export * from "./audit";
 export type { SealedValue } from "./types";
 export * from "./ai";
 export * from "./profile";
+export * from "./opportunities";

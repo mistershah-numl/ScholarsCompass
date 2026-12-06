@@ -8,6 +8,7 @@ import { UserMenu } from "@/components/user-menu";
 import { requireUser } from "@/lib/auth/guards";
 import { unreadNotificationCount } from "@/lib/notifications";
 import { getProfile } from "@/lib/profile";
+import { openReportCount } from "@/lib/opportunities/admin";
 import { SIDEBAR_COOKIE } from "@/lib/profile/constants";
 import { logoutAction } from "../(public)/actions";
 
@@ -15,7 +16,12 @@ import { logoutAction } from "../(public)/actions";
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const pathname = (await headers()).get("x-pathname") ?? "/dashboard";
   const ctx = await requireUser({ next: pathname });
-  const [unread, profile, cookieStore] = await Promise.all([unreadNotificationCount(ctx.user.id), getProfile(ctx.user.id), cookies()]);
+  const [unread, profile, cookieStore, openReports] = await Promise.all([
+    unreadNotificationCount(ctx.user.id),
+    getProfile(ctx.user.id),
+    cookies(),
+    ctx.isAdmin ? openReportCount() : Promise.resolve(0),
+  ]);
   const sidebarCookie = cookieStore.get(SIDEBAR_COOKIE)?.value;
   const collapsed = sidebarCookie ? sidebarCookie === "collapsed" : Boolean(profile.preferences.sidebarCollapsed);
 
@@ -24,6 +30,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       label: "Main",
       items: [
         { href: "/dashboard", label: "Home", icon: "home", exact: true },
+        { href: "/dashboard/opportunities", label: "Opportunities", icon: "opportunities" },
+        { href: "/dashboard/applications", label: "Applications", icon: "applications" },
+        { href: "/dashboard/deadlines", label: "Deadlines", icon: "deadlines" },
         { href: "/dashboard/profile", label: "Profile", icon: "profile" },
       ],
     },
@@ -42,6 +51,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             items: [
               { href: "/dashboard/admin", label: "Overview", icon: "overview", exact: true },
               { href: "/dashboard/admin/users", label: "Users", icon: "users" },
+              { href: "/dashboard/admin/catalog", label: "Catalog", icon: "catalog", badge: openReports },
               { href: "/dashboard/admin/ai", label: "AI", icon: "ai" },
               { href: "/dashboard/admin/audit", label: "Audit log", icon: "audit" },
               { href: "/dashboard/admin/access", label: "Access", icon: "access" },

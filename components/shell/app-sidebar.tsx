@@ -3,6 +3,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
   Bell,
+  CalendarClock,
+  Compass,
+  SquareKanban,
+  Library,
   DoorOpen,
   Globe,
   House,
@@ -37,6 +41,10 @@ const ICONS = {
   audit: ScrollText,
   access: DoorOpen,
   site: Globe,
+  opportunities: Compass,
+  applications: SquareKanban,
+  deadlines: CalendarClock,
+  catalog: Library,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean; badge?: number; exclude?: string[] };

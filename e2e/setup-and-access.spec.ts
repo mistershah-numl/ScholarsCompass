@@ -219,6 +219,42 @@ test("a new user completes onboarding and every field persists after reload", as
   await expect(page.getByLabel("City (optional)")).toHaveValue("Chicoutimi");
 });
 
+test("Phase 4: empty states are honest; a hand-added opportunity reaches applications and deadlines", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+
+  await page.goto("/dashboard/applications");
+  await expect(page.getByText(/No applications yet/)).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/deadlines");
+  await expect(page.getByText(/No deadlines/)).toBeVisible({ timeout: 60_000 });
+
+  // Add one by hand, with a deadline far in the future.
+  const year = new Date().getFullYear() + 1;
+  await page.goto("/dashboard/opportunities/new");
+  await page.getByLabel("Official link").fill("https://example.edu/msc-security");
+  await page.getByLabel("Title").fill("MSc in Network Security");
+  await page.getByLabel("University or institution (optional)").fill("Example University");
+  await page.getByRole("button", { name: "Add deadline" }).click();
+  await page.getByLabel("Date", { exact: true }).fill(`${year}-01-15`);
+  await page.getByRole("button", { name: "Add and save" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/opportunities\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "MSc in Network Security" })).toBeVisible();
+
+  // It shows on the board and in the deadline list.
+  await page.goto("/dashboard/applications?view=list");
+  await expect(page.getByText("MSc in Network Security").first()).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/deadlines");
+  await expect(page.getByText("MSc in Network Security").first()).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/opportunities?tab=saved");
+  await expect(page.getByText("MSc in Network Security").first()).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/opportunities?tab=catalog");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/opportunities");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard");
+  await expect(page.getByText("MSc in Network Security").first()).toBeVisible({ timeout: 60_000 });
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();
@@ -241,6 +277,13 @@ test("switching to Private blocks a normal user", async ({ browser }) => {
   await owner.getByLabel("Authentication code").fill(await nextCode());
   await owner.getByRole("button", { name: "Verify" }).click();
   await expect(owner).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+  // The catalog console renders for admins (Phase 4); the learner's item is private, so the queue is empty.
+  await owner.goto("/dashboard/admin/catalog");
+  await expect(owner.getByText("Nothing waiting for review.")).toBeVisible({ timeout: 60_000 });
+  await owner.goto("/dashboard/admin/catalog?tab=records&view=private");
+  await expect(owner.getByText("MSc in Network Security")).toBeVisible({ timeout: 60_000 });
+  await owner.goto("/dashboard/admin/catalog?tab=merge");
+  await expect(owner.getByText("No likely duplicates found.")).toBeVisible({ timeout: 60_000 });
   await owner.goto("/dashboard/admin/access");
   await owner.getByRole("radio", { name: /^Private/ }).check();
   await owner.getByRole("button", { name: "Save access settings" }).click();
