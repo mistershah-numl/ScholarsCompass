@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/forms/result";
 import { adminDeleteAction, adminRecheckAction, applyEditAction, mergeAction, publishAction, resolveReportAction } from "./actions";
+import { adminDeleteProfAction, adminRecheckProfAction, applyProfEditAction, mergeProfAction, publishProfAction, resolveProfReportAction } from "./prof-actions";
 
 function useRun() {
   const router = useRouter();
@@ -32,8 +33,15 @@ function Note({ note }: { note: { ok: boolean; text: string } | null }) {
   ) : null;
 }
 
-export function ReportActions({ reportId, kind, opportunityId }: { reportId: string; kind: string; opportunityId: string }) {
+type Entity = "opportunities" | "professors";
+const ACTIONS = {
+  opportunities: { apply: applyEditAction, publish: publishAction, resolve: resolveReportAction, recheck: adminRecheckAction, del: adminDeleteAction, merge: mergeAction },
+  professors: { apply: applyProfEditAction, publish: publishProfAction, resolve: resolveProfReportAction, recheck: adminRecheckProfAction, del: adminDeleteProfAction, merge: mergeProfAction },
+} as const;
+
+export function ReportActions({ reportId, kind, opportunityId, entity = "opportunities" }: { reportId: string; kind: string; opportunityId: string; entity?: Entity }) {
   const { pending, note, run } = useRun();
+  const { apply: applyEditAction, publish: publishAction, resolve: resolveReportAction } = ACTIONS[entity];
   return (
     <span className="flex flex-wrap items-center gap-1">
       {kind === "edit" ? (
@@ -57,8 +65,9 @@ export function ReportActions({ reportId, kind, opportunityId }: { reportId: str
   );
 }
 
-export function RecordActions({ id, title, saves, isPrivate }: { id: string; title: string; saves: number; isPrivate: boolean }) {
+export function RecordActions({ id, title, saves, isPrivate, entity = "opportunities" }: { id: string; title: string; saves: number; isPrivate: boolean; entity?: Entity }) {
   const { pending, note, run } = useRun();
+  const { recheck: adminRecheckAction, publish: publishAction, del: adminDeleteAction } = ACTIONS[entity];
   return (
     <span className="flex flex-wrap items-center justify-end gap-1">
       <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => adminRecheckAction(id))}>
@@ -85,8 +94,9 @@ export function RecordActions({ id, title, saves, isPrivate }: { id: string; tit
   );
 }
 
-export function MergeForm({ keep: initialKeep = "", remove: initialRemove = "" }: { keep?: string; remove?: string }) {
+export function MergeForm({ keep: initialKeep = "", remove: initialRemove = "", entity = "opportunities" }: { keep?: string; remove?: string; entity?: Entity }) {
   const { pending, note, run } = useRun();
+  const mergeAction = ACTIONS[entity].merge;
   const [keep, setKeep] = useState(initialKeep);
   const [remove, setRemove] = useState(initialRemove);
   return (
@@ -117,8 +127,9 @@ export function MergeForm({ keep: initialKeep = "", remove: initialRemove = "" }
   );
 }
 
-export function MergePairButton({ keep, remove }: { keep: string; remove: string }) {
+export function MergePairButton({ keep, remove, entity = "opportunities" }: { keep: string; remove: string; entity?: Entity }) {
   const { pending, note, run } = useRun();
+  const mergeAction = ACTIONS[entity].merge;
   return (
     <span className="flex items-center gap-1">
       <Button

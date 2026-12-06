@@ -96,8 +96,23 @@ Schema (opportunities, programs/scholarships views, saved items, statuses), SSRF
 | ☑ Link re-check (on demand) with saver notifications | `lib/opportunities/link-check.ts` |
 | ☑ Tests: fixed-date states/filters, upsert and repeat-run no-duplicates, one active run, IDOR, merge; SSRF/robots/html units; E2E add → applications → deadlines and admin catalog render | `tests/integration/opportunities.test.ts`, `lib/net/net.test.ts`, `lib/opportunities/dates.test.ts`, `e2e/` |
 
-## Phase 5 — Professors + Deep Research Engine ☐ (SPEC)
+## Phase 5 — Professors + Deep Research Engine ☑ (SPEC)
 Inngest setup; research pipeline steps (brief → fan-out → multi-provider search → deep fetch + headless worker `workers/fetch` → Zod extraction → affiliation/email/activity/link verification → pgvector + keyword + recruiting scoring → dedup/already-contacted filter → report); `embeddings`, `research_runs`; OpenAlex/Semantic Scholar/DBLP/ORCID clients; professor tabs/statuses/detail, email drafting, Mark Sent, weekly re-verification. Recorded-fixture tests.
+
+| Done | Where |
+|---|---|
+| ☑ Schema (migration 0007): professors, emails, publications cache, history, reports, outreach + events, email drafts, embeddings (pgvector 1536, HNSW), `research_runs.state` | `lib/db/schema/{professors,embeddings}.ts`, `drizzle/0007_professors.sql` |
+| ☑ Inngest client, functions (research run, weekly re-verify, weekly link re-check, sweeper) and `/api/inngest`; in-process fallback | `lib/jobs/*`, `app/api/inngest/route.ts`, `lib/research/runs.ts` |
+| ☑ Resumable step pipeline for professor search (quick/deep budgets) and opportunity discovery | `lib/discovery/{professors,opportunities}.ts` |
+| ☑ Headless fetch worker with SSRF checks per request; JS-page fallback in the page reader | `workers/fetch`, `lib/net/{headless,page-reader,html}.ts` |
+| ☑ OpenAlex / Semantic Scholar / DBLP / ORCID clients (no namesake guessing) | `lib/scholar` |
+| ☑ Verification: affiliation (newest official source), emails (literal only), activity, fit (semantic + topics + recruiting) | `lib/professors/verify.ts`, `lib/embeddings` |
+| ☑ Professors page: Discover, To contact / Contacted / Replied / Closed, Catalog; filters, best match, CSV export | `app/dashboard/professors/*`, `components/professors/*` |
+| ☑ Detail (overview, publications, outreach, related), add/edit by hand, add email with source, re-check, report, suggest edit | `app/dashboard/professors/[id]/*` |
+| ☑ Email drafting (purpose, language, length, points), rewrites, word count and spam hints, copy/mailto, Mark Sent, do-not-email confirmation | `lib/professors/drafts.ts`, `components/professors/email-composer.tsx` |
+| ☑ Follow-ups on the dashboard, deadlines page and calendar feed; no-response suggestion | `app/dashboard/page.tsx`, `lib/deadlines` |
+| ☑ Admin: professor queue, records, duplicates, merge, publish, record edit; worker/jobs/semantic status on overview | `lib/professors/admin.ts`, `app/dashboard/admin/catalog/*` |
+| ☑ Tests: recorded-fixture run (moved professor at new university, guessed email never stored, already-contacted filtered, repeat runs no duplicates), Mark Sent + tabs, owner scoping, merge/publish; scholar/verify/normalize units; worker units; E2E declined → Closed persists after reload | `tests/integration/professors.test.ts`, `lib/{scholar,professors}/*.test.ts`, `workers/fetch/lib.test.ts`, `e2e/` |
 
 ## Phase 5b — Mailbox import ☐
 Gmail + Graph OAuth (encrypted tokens), sent-mail scan, thread/reply/bounce classification, follow-up recommendations, XLSX/CSV export (`exceljs`). Fixture mailbox tests.

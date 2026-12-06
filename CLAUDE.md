@@ -7,11 +7,13 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phases 0–4 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+- **Phases 0–5 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
-  applications, deadlines, admin catalog). See PLAN.md.
-- **Next: Phase 5** (professors + deep research engine, Inngest). Credit pools are defined in SPEC §M (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0006.
+  applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest).
+  See PLAN.md.
+- **Next: Phase 5b** (mailbox import) or **Phase 6** (contextual AI + coach). Credit pools are defined in SPEC §M
+  (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0007.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -70,9 +72,19 @@ is committed.
 - **Opportunities:** `lib/opportunities` (queries, catalog upsert/dedup, tracking, Kanban moves; open-state rule in
   `dates.ts` mirrored in SQL), `admin.ts` (reports, merge, publish), `link-check.ts`. Discovery runs:
   `lib/discovery/opportunities.ts` (`executeRun` with injectable deps for tests). Deadlines and .ics: `lib/deadlines`.
+- **Research runs and jobs:** runs are resumable steps (`advance*Run(runId)` → `more|done`, state in
+  `research_runs.state`); helpers in `lib/research/runs.ts`. Start a run with `enqueueRun(runId)` from
+  `lib/jobs/dispatch.ts` (Inngest when `INNGEST_EVENT_KEY`/`INNGEST_DEV` is set, else in-process `after()`).
+  Inngest functions in `lib/jobs/functions.ts`, served at `/api/inngest`.
+- **Professors:** `lib/professors` (queries, catalog upsert with move handling, outreach, Mark Sent; `verify.ts`
+  for affiliation/email/fit rules; `drafts.ts`; `recheck.ts`; `admin.ts`; client-safe `text.ts`, `constants.ts`).
+  Search pipeline: `lib/discovery/professors.ts` (injectable deps). Scholarly clients: `lib/scholar`. Embeddings:
+  `lib/embeddings` (zero-padded to 1536, compared per model). Never store an email that is not literally on a read
+  page.
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
-- **Workers:** `workers/latex` (sandboxed latexmk over HTTP, shared secret header `x-worker-secret`).
+- **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,
+  SSRF-checked per request, `FETCH_WORKER_URL`); both use the shared secret header `x-worker-secret`.
 - **UI:** Tailwind v4 + shadcn/ui (base-nova, Base UI primitives), lucide icons, `next-themes`; gold accent is the
   `--primary` token in `app/globals.css`.
 

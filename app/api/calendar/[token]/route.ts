@@ -18,7 +18,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/calendar
     "Scholar Compass deadlines",
     items.map((i) => ({
       uid: `${i.key.replace(":", "-")}@scholar-compass`,
-      title: `${i.kind === "interview" ? "" : "Deadline: "}${i.title}`,
+      title: `${i.kind === "interview" || i.kind === "follow_up" ? "" : "Deadline: "}${i.title}`,
       start: i.dueAt,
       description: [i.subtitle, i.href ? `${origin}${i.href}` : null].filter(Boolean).join("\n"),
       url: i.url,

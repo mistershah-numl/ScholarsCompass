@@ -151,7 +151,7 @@ describe.skipIf(!hasTestDb)("phase 4: opportunities", () => {
 
     expect(await db.select().from(opportunities).where(isNull(opportunities.mergedInto))).toHaveLength(1);
     expect(await db.select().from(savedOpportunities)).toHaveLength(1);
-  });
+  }, 180_000);
 
   it("allows only one active run per user", async () => {
     await createRun(userId, { mode: "quick", hint: "", filters: { countries: [], types: [], topics: [] } });

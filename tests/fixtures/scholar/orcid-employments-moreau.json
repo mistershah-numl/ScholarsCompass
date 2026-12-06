@@ -1,0 +1,30 @@
+{
+  "last-modified-date": { "value": 1730000000000 },
+  "affiliation-group": [
+    {
+      "summaries": [
+        {
+          "employment-summary": {
+            "department-name": "Computer Science, Mathematics, Physics and Statistics",
+            "role-title": "Associate Professor",
+            "start-date": { "year": { "value": "2024" }, "month": { "value": "07" }, "day": null },
+            "end-date": null,
+            "organization": { "name": "University of British Columbia Okanagan", "address": { "city": "Kelowna", "region": "BC", "country": "CA" } }
+          }
+        }
+      ]
+    },
+    {
+      "summaries": [
+        {
+          "employment-summary": {
+            "role-title": "Assistant Professor",
+            "start-date": { "year": { "value": "2019" } },
+            "end-date": { "year": { "value": "2024" }, "month": { "value": "06" } },
+            "organization": { "name": "Concordia University", "address": { "city": "Montreal", "region": "QC", "country": "CA" } }
+          }
+        }
+      ]
+    }
+  ]
+}

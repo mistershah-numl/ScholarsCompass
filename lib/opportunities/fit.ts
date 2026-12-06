@@ -65,7 +65,12 @@ function words(s: string): Set<string> {
 
 /** Topics from the profile that appear in the opportunity's topics, title or description. */
 export function matchedTopics(profile: ProfileLite, opp: OpportunityLite): string[] {
-  const hay = normalizeText([opp.title, opp.description ?? "", ...opp.topics].join(" "));
+  return matchedTopicsIn(profile, [opp.title, opp.description ?? "", ...opp.topics]);
+}
+
+/** Profile topics and skills that appear in any of the given texts. */
+export function matchedTopicsIn(profile: Pick<ProfileLite, "topics" | "skills">, texts: string[]): string[] {
+  const hay = normalizeText(texts.join(" "));
   const hayWords = words(hay);
   const out: string[] = [];
   for (const topic of [...profile.topics, ...profile.skills.map((s) => s.name)]) {

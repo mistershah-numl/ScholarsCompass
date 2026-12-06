@@ -9,6 +9,7 @@ import { adminListOpportunities, listReports, mergeCandidates, type AdminCatalog
 import { LINK_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS, PROBLEM_REASON_LABELS, VERIFICATION_LABELS, type ProblemReason } from "@/lib/opportunities/constants";
 import { cn } from "@/lib/utils";
 import { MergeForm, MergePairButton, RecordActions, ReportActions } from "./catalog-client";
+import { ProfMerge, ProfQueue, ProfRecords } from "./prof-sections";
 
 export const metadata = { title: "Catalog · Admin" };
 
@@ -30,17 +31,36 @@ export default async function CatalogAdminPage({ searchParams }: PageProps<"/das
   await requireAdmin({ next: "/dashboard/admin/catalog" });
   const sp = await searchParams;
   const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? "queue";
+  const entity = sp.entity === "professors" ? "professors" : "opportunities";
+  const status = sp.status === "resolved" || sp.status === "dismissed" ? sp.status : "open";
   return (
     <div className="grid gap-6">
       <div>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Catalog</h1>
-        <p className="text-sm text-muted-foreground">Shared opportunities, user reports and suggestions, and duplicate merging. Every change is audited.</p>
+        <p className="text-sm text-muted-foreground">Shared opportunities and professors, user reports and suggestions, and duplicate merging. Every change is audited.</p>
       </div>
+      <nav aria-label="Catalog type" className="flex gap-2 text-sm">
+        {(
+          [
+            ["opportunities", "Opportunities"],
+            ["professors", "Professors"],
+          ] as const
+        ).map(([k, label]) => (
+          <Link
+            key={k}
+            href={`/dashboard/admin/catalog?entity=${k}&tab=${tab}`}
+            aria-current={entity === k ? "page" : undefined}
+            className={cn("rounded-md px-3 py-1.5", entity === k ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <nav aria-label="Catalog sections" className="flex gap-1 border-b">
         {TABS.map(([k, label]) => (
           <Link
             key={k}
-            href={`/dashboard/admin/catalog?tab=${k}`}
+            href={`/dashboard/admin/catalog?entity=${entity}&tab=${k}`}
             aria-current={tab === k ? "page" : undefined}
             className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
@@ -48,9 +68,19 @@ export default async function CatalogAdminPage({ searchParams }: PageProps<"/das
           </Link>
         ))}
       </nav>
-      {tab === "queue" ? <Queue status={sp.status === "resolved" || sp.status === "dismissed" ? sp.status : "open"} /> : null}
-      {tab === "records" ? <Records sp={sp} /> : null}
-      {tab === "merge" ? <Merge /> : null}
+      {entity === "professors" ? (
+        <>
+          {tab === "queue" ? <ProfQueue status={status} /> : null}
+          {tab === "records" ? <ProfRecords sp={sp} /> : null}
+          {tab === "merge" ? <ProfMerge /> : null}
+        </>
+      ) : (
+        <>
+          {tab === "queue" ? <Queue status={status} /> : null}
+          {tab === "records" ? <Records sp={sp} /> : null}
+          {tab === "merge" ? <Merge /> : null}
+        </>
+      )}
     </div>
   );
 }

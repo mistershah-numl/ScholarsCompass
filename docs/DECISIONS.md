@@ -207,3 +207,47 @@ Routine technical choices made during the build, with reasons. Newest last.
 57. **Deferred from Phase 4:** credit charging for discovery (Phase 6/9 ledger); embedding-based fit (keyword fit for
     now; Phase 5); weekly scheduled link re-checks, daily closing-soon notifications and auto-recommendations
     (Phase 11 crons); opportunity chat (Phase 6); reading PDFs linked from official pages (Phase 7).
+
+58. **Research runs are resumable steps (Phase 5).** A run's working state lives in `research_runs.state` (jsonb),
+    and `advance(runId)` does one bounded unit of work and returns `more` or `done`. With Inngest configured, a
+    `research/run.requested` event drives the run with one `step.run` per unit (retries, survives restarts).
+    Without it, `enqueueRun` drives the same steps in-process in `after()`, with the Phase 4 heartbeat and sweeper.
+    Opportunity discovery moved to the same model.
+59. **Scheduled jobs exist only with Inngest:** weekly professor re-verification (Mon 03:00 UTC), weekly saved
+    opportunity link re-checks (Mon 04:00 UTC) and a stale-run sweeper (every 15 min). Without Inngest the
+    sweeper still runs on page requests, and re-checks are on demand only. The admin overview shows which mode
+    is active.
+60. **Embeddings are stored zero-padded to 1536 dimensions** in one `embeddings` table (HNSW, cosine). Padding
+    with zeros keeps cosine similarity exact, so any model up to 1536 dimensions fits one column. Vectors are only
+    compared within the same model (the row stores it), and are re-made when the text's hash changes. With no
+    embedding model configured, matching falls back to topic overlap and the UI says so.
+61. **Affiliation rule: the newest official source wins.** A professor is shown only if an official page of the
+    university (host matches the university) says they currently work there. A move is accepted only when an
+    official page at the new university confirms it; scholarly records alone (OpenAlex/ORCID) can raise a "may
+    have moved" flag but never move a record. Unconfirmed moves are skipped as `moved_unverifiable`.
+62. **Emails are never guessed.** An address is stored only if it appears literally (text or `mailto:`) on a page
+    that was read, case preserved. Verified = on an official page of the current university; outdated = on the old
+    university's page after a move; anything the model proposes that is not on a page is dropped. Users can add
+    an address only with the page that shows it, which is fetched and checked. Drafting needs a verified address.
+63. **No readability/boilerplate stripping for professor pages.** Grounding compares quotes with the full page
+    text, so the extraction sees the same text the checks use; contact blocks often sit in what readability
+    tools drop.
+64. **The fetch worker (`workers/fetch`) checks every browser request** (navigation, sub-resources, redirects)
+    against private, loopback, link-local and metadata ranges after DNS resolution, blocks images/media/fonts, and
+    needs a shared secret. Chromium resolves DNS itself, so a rebinding race between the check and the connection
+    is possible; the worker runs on its own network with no route to internal services to contain that.
+65. **Scholarly APIs:** OpenAlex, Semantic Scholar (unauthenticated, throttled per host), DBLP and ORCID public
+    API. No contact email is sent to OpenAlex's polite pool, to keep the operator's address out of third-party
+    logs. Between namesakes the lookup never guesses: it needs an ORCID or an affiliation match.
+66. **Outreach tabs are derived from status** (`To contact`, `Contacted`, `Replied`, `Closed`). `follow_up_due`
+    is computed at read time from `contacted` + a past follow-up date, in SQL and in TS. Mark Sent freezes a
+    snapshot of the email in the timeline and sets follow-up = sent + the user's follow-up days (14 by default).
+    The app never sends email.
+67. **Professor reports and history are separate tables** (`professor_reports`, `professor_history`) rather than
+    generic ones, mirroring the opportunity tables so the admin queue, edit-apply and merge code stay simple and
+    typed. Merging professors moves outreach (a user who tracked both keeps the kept record's entry and gains the
+    other's timeline and notes), drafts, emails, publications, reports and history.
+68. **Deferred from Phase 5:** mailbox import and reply detection (Phase 5b); credits for professor searches
+    (Phase 6/9 ledger); "fill from page" for hand-added professors; deleting stored emails from the edit form
+    (they can be reported); semantic "match from catalog" for opportunities (professors only for now).
+

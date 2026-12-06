@@ -1,0 +1,29 @@
+{
+  "meta": { "count": 4 },
+  "results": [
+    {
+      "id": "https://openalex.org/W4000000001",
+      "doi": "https://doi.org/10.0000/fixture.2025.1",
+      "title": "Lightweight intrusion detection for constrained IoT networks",
+      "publication_year": 2025,
+      "primary_location": { "landing_page_url": "https://example.org/p1", "source": { "display_name": "IEEE Internet of Things Journal" } },
+      "authorships": [{ "author": { "display_name": "Lena Moreau" } }, { "author": { "display_name": "Omar Haddad" } }]
+    },
+    {
+      "id": "https://openalex.org/W4000000002",
+      "doi": null,
+      "title": "Federated learning meets permissioned blockchains",
+      "publication_year": 2024,
+      "primary_location": { "landing_page_url": "https://example.org/p2", "source": { "display_name": "Computers & Security" } },
+      "authorships": [{ "author": { "display_name": "L. Moreau" } }, { "author": { "display_name": "Sofia Rinaldi" } }]
+    },
+    {
+      "id": "https://openalex.org/W4000000003",
+      "doi": null,
+      "title": "Anomaly detection in smart-home traffic",
+      "publication_year": 2024,
+      "primary_location": { "landing_page_url": null, "source": null },
+      "authorships": [{ "author": { "display_name": "Lena Moreau" } }]
+    }
+  ]
+}

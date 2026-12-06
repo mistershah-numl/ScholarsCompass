@@ -7,7 +7,10 @@
 # Networks:
 #   data  - internal only: postgres, minio, app
 #   latex - internal only: latex worker, app (the worker has NO internet access)
-#   edge  - app egress (AI/search providers) and Caddy
+#   jobs  - internal only: Inngest server, app
+#   fetch - internal only: headless fetch worker, app (the worker reaches the web via edge
+#           and refuses private/internal addresses itself)
+#   edge  - egress (AI/search providers, page fetching) and Caddy
 
 name: scholar-compass
 
@@ -82,6 +85,36 @@ services:
     security_opt: ["no-new-privileges:true"]
     networks: [latex]
 
+  # Headless browser for JavaScript-rendered pages (deep research runs).
+  fetch:
+    build:
+      context: ./workers/fetch
+    restart: unless-stopped
+    environment:
+      FETCH_WORKER_SECRET: ${FETCH_WORKER_SECRET:?set FETCH_WORKER_SECRET in .env}
+      MAX_CONCURRENT: ${FETCH_MAX_CONCURRENT:-2}
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    shm_size: 512m
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [fetch, edge]
+
+  # Self-hosted Inngest: durable background jobs and weekly schedules.
+  inngest:
+    image: inngest/inngest:latest
+    restart: unless-stopped
+    command: ["inngest", "start", "--sdk-url", "http://app:3000/api/inngest"]
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?set INNGEST_EVENT_KEY in .env}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?set INNGEST_SIGNING_KEY in .env}
+    volumes:
+      - inngestdata:/var/lib/inngest
+    networks: [jobs]
+
   migrate:
     build:
       context: .
@@ -116,6 +149,11 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       LATEX_WORKER_URL: http://latex:8080
       LATEX_WORKER_SECRET: ${LATEX_WORKER_SECRET}
+      FETCH_WORKER_URL: http://fetch:8080
+      FETCH_WORKER_SECRET: ${FETCH_WORKER_SECRET}
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       migrate:
@@ -124,9 +162,13 @@ services:
         condition: service_completed_successfully
       latex:
         condition: service_started
+      fetch:
+        condition: service_started
+      inngest:
+        condition: service_started
     ports:
       - "${APP_BIND:-127.0.0.1}:3000:3000"
-    networks: [data, latex, edge]
+    networks: [data, latex, jobs, fetch, edge]
 
   caddy:
     image: caddy:2-alpine
@@ -150,6 +192,10 @@ networks:
     internal: true
   latex:
     internal: true
+  jobs:
+    internal: true
+  fetch:
+    internal: true
   edge: {}
 
 volumes:
@@ -157,3 +203,4 @@ volumes:
   miniodata:
   caddydata:
   caddyconfig:
+  inngestdata:

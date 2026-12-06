@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<dblpperson name="Omar Haddad" pid="00/0001" n="2">
+<person key="homepages/00/0001" mdate="2025-01-01"><author pid="00/0001">Omar Haddad</author><note type="affiliation">Example Polytechnic</note></person>
+<r><article key="journals/iotj/HaddadM25" mdate="2025-02-01">
+<author pid="00/0001">Omar Haddad</author><author pid="00/0002">Lena Moreau</author>
+<title>Lightweight intrusion detection for constrained IoT networks.</title>
+<year>2025</year><journal>IEEE Internet Things J.</journal><ee>https://doi.org/10.0000/fixture.2025.1</ee>
+</article></r>
+<r><inproceedings key="conf/ccs/Haddad19" mdate="2019-11-01">
+<author pid="00/0001">Omar Haddad</author>
+<title>Old work on firewalls.</title>
+<year>2019</year><booktitle>CCS</booktitle>
+</inproceedings></r>
+</dblpperson>

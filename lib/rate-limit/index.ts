@@ -26,6 +26,9 @@ export const LIMITS = {
   recheckUser: { limit: 30, windowSeconds: 60 * 60 },
   report: { limit: 20, windowSeconds: 60 * 60 },
   csvExport: { limit: 30, windowSeconds: 60 * 60 },
+  /** Email drafts and rewrites (each is an AI call). */
+  draft: { limit: 40, windowSeconds: 60 * 60 },
+  addEmail: { limit: 20, windowSeconds: 60 * 60 },
 } as const;
 
 async function upstash(key: string, windowSeconds: number): Promise<number> {

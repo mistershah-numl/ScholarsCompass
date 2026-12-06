@@ -1,0 +1,8 @@
+{
+  "total": 2,
+  "offset": 0,
+  "data": [
+    { "authorId": "900000001", "name": "Wei Chen", "affiliations": ["Tsinghua University"], "paperCount": 210, "externalIds": {} },
+    { "authorId": "900000002", "name": "Wei Chen", "affiliations": [], "paperCount": 15, "externalIds": {} }
+  ]
+}

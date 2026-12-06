@@ -77,6 +77,20 @@ version is below.
 3. Run `pnpm db:migrate` once against `main`, with `DIRECT_DATABASE_URL` set to the `main` direct string.
 4. Deploy, then open your site. You will be sent to `/setup`. See **First-time setup** below.
 
+**Background jobs (optional, recommended).** Professor and opportunity searches run without any extra service:
+they continue in the same server process after the page responds. For durable runs that survive a restart, and
+for the weekly re-checks of saved professors and opportunities, connect [Inngest](https://www.inngest.com):
+
+1. Create an Inngest app, then install the Inngest integration in Vercel (it sets `INNGEST_EVENT_KEY` and
+   `INNGEST_SIGNING_KEY`), or copy both keys into the Vercel environment variables yourself.
+2. Redeploy, then sync the app in Inngest with the URL `https://<your domain>/api/inngest`.
+
+Locally, run `npx inngest-cli@latest dev -u http://localhost:3000/api/inngest` and set `INNGEST_DEV=1` in `.env`.
+
+**Pages that need JavaScript.** Deep professor searches can render such pages with the headless browser worker in
+`workers/fetch` (Playwright). Vercel cannot run it; host it on any container service and set `FETCH_WORKER_URL`
+and `FETCH_WORKER_SECRET`. Without it those pages are skipped and listed in the research report.
+
 ---
 
 ## First-time setup (both paths)
@@ -120,6 +134,8 @@ This starts the following services:
 | `postgres` | Postgres 17 with pgvector. Data is kept in the `pgdata` volume. |
 | `minio` + `minio-init` | S3-compatible private file storage |
 | `latex` | Sandboxed LaTeX compiler with no internet access |
+| `fetch` | Headless browser that renders official pages needing JavaScript. It refuses private addresses. |
+| `inngest` | Self-hosted Inngest server: durable research runs and weekly re-checks |
 | `migrate` | Applies database migrations, then exits |
 | `app` | The website, on `127.0.0.1:3000` |
 

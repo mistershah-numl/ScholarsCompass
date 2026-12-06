@@ -255,6 +255,51 @@ test("Phase 4: empty states are honest; a hand-added opportunity reaches applica
   await expect(page.getByText("MSc in Network Security").first()).toBeVisible({ timeout: 60_000 });
 });
 
+test("Phase 5: a hand-added professor moves to Closed when declined, and stays there after reload", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+
+  // Empty states say why they are empty.
+  await page.goto("/dashboard/professors?tab=to_contact");
+  await expect(page.getByText(/No one to contact yet/)).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/professors?tab=catalog");
+  await expect(page.getByText(/The catalog is empty/)).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/professors");
+  await expect(page.getByRole("button", { name: "Find professors" })).toBeVisible({ timeout: 60_000 });
+
+  // Add one by hand (no email typed, so nothing is fetched).
+  await page.goto("/dashboard/professors/new");
+  await page.getByLabel("Full name").fill("Ada Lovelace");
+  await page.getByLabel("University").fill("Example University");
+  await page.getByLabel("Official profile link").fill("https://cs.example.edu/people/ada-lovelace");
+  await page.getByRole("button", { name: "Add professor" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/professors\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
+  await expect(page.getByText(/Addresses are never guessed/)).toBeVisible();
+
+  await page.goto("/dashboard/professors?tab=to_contact");
+  await expect(page.getByRole("link", { name: "Ada Lovelace" })).toBeVisible({ timeout: 60_000 });
+
+  // Declining moves the professor to the Closed tab.
+  await page.getByLabel("Status for Ada Lovelace").selectOption("declined");
+  await expect(page.getByText("Moved to Closed.")).toBeVisible({ timeout: 60_000 });
+  await page.reload();
+  await expect(page.getByText(/No one to contact yet/)).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/professors?tab=closed");
+  await expect(page.getByRole("link", { name: "Ada Lovelace" })).toBeVisible({ timeout: 60_000 });
+  await page.reload();
+  await expect(page.getByLabel("Status for Ada Lovelace")).toHaveValue("declined", { timeout: 60_000 });
+
+  // The detail page keeps the status and the timeline records the change.
+  await page.getByRole("link", { name: "Ada Lovelace" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/professors\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await page.getByRole("link", { name: "Outreach", exact: true }).click();
+  await expect(page.getByText("Status changed to Declined")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Saved to your list")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Professors" })).toBeVisible({ timeout: 60_000 });
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();
@@ -283,6 +328,10 @@ test("switching to Private blocks a normal user", async ({ browser }) => {
   await owner.goto("/dashboard/admin/catalog?tab=records&view=private");
   await expect(owner.getByText("MSc in Network Security")).toBeVisible({ timeout: 60_000 });
   await owner.goto("/dashboard/admin/catalog?tab=merge");
+  await expect(owner.getByText("No likely duplicates found.")).toBeVisible({ timeout: 60_000 });
+  await owner.goto("/dashboard/admin/catalog?entity=professors&tab=records&view=private");
+  await expect(owner.getByText("Ada Lovelace")).toBeVisible({ timeout: 60_000 });
+  await owner.goto("/dashboard/admin/catalog?entity=professors&tab=merge");
   await expect(owner.getByText("No likely duplicates found.")).toBeVisible({ timeout: 60_000 });
   await owner.goto("/dashboard/admin/access");
   await owner.getByRole("radio", { name: /^Private/ }).check();

@@ -15,7 +15,7 @@ export default async function RunReportPage({ params }: PageProps<"/dashboard/op
   const ctx = await requireUser({ next: `/dashboard/opportunities/runs/${id}` });
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const run = await getRun(ctx.user.id, id);
-  if (!run) notFound();
+  if (!run || run.kind !== "opportunities") notFound();
   const report = run.report as Partial<RunReport>;
   const progress = run.progress as Partial<RunProgress>;
   const results = run.results as StoredResult[];

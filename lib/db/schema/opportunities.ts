@@ -261,6 +261,8 @@ export const researchRuns = pgTable(
     /** Ephemeral recommendations (with citations) until saved. */
     results: jsonb("results").$type<unknown[]>().notNull().default([]),
     report: jsonb("report").$type<Record<string, unknown>>().notNull().default({}),
+    /** Working state between resumable job steps (cleared when the run ends). */
+    state: jsonb("state").$type<Record<string, unknown>>().notNull().default({}),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     /** Updated while the job works; a run silent for 15 minutes is marked failed. */

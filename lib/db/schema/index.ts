@@ -9,3 +9,5 @@ export type { SealedValue } from "./types";
 export * from "./ai";
 export * from "./profile";
 export * from "./opportunities";
+export * from "./professors";
+export * from "./embeddings";

@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { logger } from "@/lib/logger";
 import { db } from "@/lib/db";
 import { opportunities, opportunityDeadlines, savedOpportunities } from "@/lib/db/schema";
 import { textContains } from "@/lib/net/html";
@@ -60,4 +61,31 @@ export async function recheckOpportunity(id: string, readPage: ReadPage = create
     );
   }
   return { status: result.status, message: result.message };
+}
+
+/**
+ * Weekly job (SPEC §F.4): re-check saved opportunities not checked in 6 days,
+ * oldest first. Returns whether more remain so the job can continue in batches.
+ */
+export async function recheckSavedOpportunities(options: { limit: number; readPage?: ReadPage }): Promise<{ checked: number; more: boolean }> {
+  const cutoff = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .selectDistinct({ id: opportunities.id, checkedAt: opportunities.linkCheckedAt })
+    .from(opportunities)
+    .innerJoin(savedOpportunities, eq(savedOpportunities.opportunityId, opportunities.id))
+    .where(and(isNull(opportunities.mergedInto), or(isNull(opportunities.linkCheckedAt), lt(opportunities.linkCheckedAt, cutoff))))
+    .orderBy(sql`${opportunities.linkCheckedAt} asc nulls first`)
+    .limit(options.limit + 1);
+  const batch = rows.slice(0, options.limit);
+  const readPage = options.readPage ?? createPageReader();
+  for (const r of batch) {
+    try {
+      await recheckOpportunity(r.id, readPage);
+    } catch (error) {
+      logger.warn({ err: error, id: r.id }, "weekly opportunity re-check failed");
+      // Mark it checked so one bad record cannot stall the batch.
+      await db.update(opportunities).set({ linkCheckedAt: new Date() }).where(eq(opportunities.id, r.id));
+    }
+  }
+  return { checked: batch.length, more: rows.length > options.limit };
 }

@@ -10,6 +10,9 @@ import { listAudit } from "@/lib/audit/query";
 import { requireAdmin } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { aiUsage, apiKeys, sessions, users } from "@/lib/db/schema";
+import { semanticConfigured } from "@/lib/embeddings";
+import { jobsEnabled } from "@/lib/jobs/client";
+import { headlessHealth } from "@/lib/net/headless";
 
 export const metadata = { title: "Overview · Admin" };
 
@@ -37,7 +40,7 @@ export default async function AdminOverviewPage() {
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const ai = parseAiSettings(ctx.settings.ai);
 
-  const [[userStats], [online], [today], [keyStats], spend, feed] = await Promise.all([
+  const [[userStats], [online], [today], [keyStats], spend, feed, browser, semantic] = await Promise.all([
     db
       .select({
         total: sql<number>`count(*)::int`,
@@ -63,6 +66,8 @@ export default async function AdminOverviewPage() {
       .from(apiKeys),
     platformMonthSpend(now),
     listAudit({}, { limit: 25 }),
+    headlessHealth(),
+    semanticConfigured(),
   ]);
 
   return (
@@ -86,6 +91,24 @@ export default async function AdminOverviewPage() {
         <Kpi label="Platform keys working" value={keyStats?.platformActive ?? 0} hint={keyStats?.platformActive ? undefined : "Add one so AI features work"} href="/dashboard/admin/ai/keys" />
         <Kpi label="User keys stored" value={keyStats?.user ?? 0} />
         <Kpi label="Keys failing" value={keyStats?.failing ?? 0} hint="Rejected by the provider or out of credit" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Kpi
+          label="Background jobs"
+          value={jobsEnabled() ? "Inngest" : "In-process"}
+          hint={jobsEnabled() ? "Durable runs and weekly re-checks are on" : "Runs work, but weekly re-checks need Inngest (see README)"}
+        />
+        <Kpi
+          label="Browser worker"
+          value={browser === "ok" ? "Running" : browser === "down" ? "Down" : "Not set up"}
+          hint={browser === "ok" ? "Deep searches can read pages that need JavaScript" : "Pages that need JavaScript are skipped"}
+        />
+        <Kpi
+          label="Semantic matching"
+          value={semantic ? "On" : "Off"}
+          hint={semantic ? "Professors are matched by meaning" : "Add an embedding model to match by meaning"}
+          href="/dashboard/admin/ai/models"
+        />
       </div>
       <Card>
         <CardHeader>

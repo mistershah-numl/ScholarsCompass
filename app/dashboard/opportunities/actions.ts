@@ -1,12 +1,12 @@
 "use server";
 
-import { after } from "next/server";
 import { featureAllowed, featureOffMessage } from "@/lib/access/features";
 import { AiUnavailableError } from "@/lib/ai/client";
 import { recordAudit } from "@/lib/audit";
 import { auditActor, requireUser } from "@/lib/auth/guards";
 import { FetchDetailsError, fetchDetails } from "@/lib/discovery/fetch-details";
-import { RunError, cancelRun, createRun, dismissResult, executeRun, saveResult } from "@/lib/discovery/opportunities";
+import { RunError, cancelRun, createRun, dismissResult, saveResult } from "@/lib/discovery/opportunities";
+import { enqueueRun } from "@/lib/jobs/dispatch";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/forms/result";
 import { logger } from "@/lib/logger";
 import {
@@ -77,13 +77,7 @@ export async function startRunAction(input: unknown): Promise<ActionResult<{ run
     const { mode, hint, countries, types, topics } = parsed.data;
     const runId = await createRun(ctx.user.id, { mode, hint, filters: { countries, types, topics } });
     await recordAudit({ actor: auditActor(ctx), action: "discovery.started", targetType: "research_run", targetId: runId, diff: { mode }, ...(await getRequestMeta()) });
-    after(async () => {
-      try {
-        await executeRun(runId);
-      } catch (error) {
-        logger.error({ err: error, runId }, "discovery run crashed");
-      }
-    });
+    await enqueueRun(runId);
     return ok({ runId }, "Discovery started. You can leave this page; you'll get a notification when it's done.");
   });
 }

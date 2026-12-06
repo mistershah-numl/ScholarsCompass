@@ -1,18 +1,20 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gte, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { calendarFeeds, deadlineMarks, opportunities, opportunityDeadlines, personalDeadlines, savedOpportunities } from "@/lib/db/schema";
+import { calendarFeeds, deadlineMarks, opportunities, opportunityDeadlines, outreach, personalDeadlines, professors, savedOpportunities } from "@/lib/db/schema";
 import { CLOSED_STATUSES, type DeadlineKind } from "@/lib/opportunities/constants";
 
 /**
  * The deadlines page (SPEC §N.1): deadlines of saved, not-closed opportunities,
- * personal deadlines and interviews, with per-user done/snooze marks.
+ * personal deadlines, interviews and professor follow-ups, with per-user done/snooze marks.
  */
+
+export type DeadlineItemKind = DeadlineKind | "follow_up";
 
 export type DeadlineItem = {
   key: string;
-  kind: DeadlineKind;
+  kind: DeadlineItemKind;
   title: string;
   subtitle: string | null;
   dueAt: Date;
@@ -25,7 +27,7 @@ export type DeadlineItem = {
 
 export async function listDeadlines(userId: string, options: { includeDone?: boolean; since?: Date } = {}): Promise<DeadlineItem[]> {
   const since = options.since ?? new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
-  const [oppRows, personal, marks] = await Promise.all([
+  const [oppRows, personal, marks, followUps] = await Promise.all([
     db
       .select({
         id: opportunityDeadlines.id,
@@ -54,6 +56,11 @@ export async function listDeadlines(userId: string, options: { includeDone?: boo
       .from(personalDeadlines)
       .where(and(eq(personalDeadlines.userId, userId), gte(personalDeadlines.dueAt, since))),
     db.select().from(deadlineMarks).where(eq(deadlineMarks.userId, userId)),
+    db
+      .select({ id: outreach.id, followUpAt: outreach.followUpAt, professorId: professors.id, name: professors.fullName, university: professors.university })
+      .from(outreach)
+      .innerJoin(professors, eq(professors.id, outreach.professorId))
+      .where(and(eq(outreach.userId, userId), eq(outreach.status, "contacted"), isNotNull(outreach.followUpAt), gte(outreach.followUpAt, since))),
   ]);
   const markOf = new Map(marks.map((m) => [m.deadlineKey, m]));
   const items: DeadlineItem[] = [
@@ -77,6 +84,16 @@ export async function listDeadlines(userId: string, options: { includeDone?: boo
       url: p.url,
       personalId: p.id,
     })),
+    ...followUps.map((f) => ({
+      key: `follow_up:${f.id}`,
+      kind: "follow_up" as const,
+      title: `Follow up with ${f.name}`,
+      subtitle: f.university,
+      dueAt: f.followUpAt!,
+      href: `/dashboard/professors/${f.professorId}?view=outreach`,
+      url: null,
+      personalId: null,
+    })),
   ].map((i) => {
     const m = markOf.get(i.key);
     return { ...i, doneAt: m?.doneAt ?? null, snoozedUntil: m?.snoozedUntil ?? null };
@@ -94,7 +111,7 @@ export function groupOf(item: Pick<DeadlineItem, "dueAt" | "snoozedUntil">, now:
   return "later";
 }
 
-const KEY_RE = /^(opportunity|personal|interview):[0-9a-f-]{36}$/;
+const KEY_RE = /^(opportunity|personal|interview|follow_up):[0-9a-f-]{36}$/;
 
 async function assertOwnsKey(userId: string, key: string): Promise<void> {
   if (!KEY_RE.test(key)) throw new Error("bad key");
@@ -105,6 +122,13 @@ async function assertOwnsKey(userId: string, key: string): Promise<void> {
       .from(opportunityDeadlines)
       .innerJoin(savedOpportunities, and(eq(savedOpportunities.opportunityId, opportunityDeadlines.opportunityId), eq(savedOpportunities.userId, userId)))
       .where(eq(opportunityDeadlines.id, id))
+      .limit(1);
+    if (!row) throw new Error("not yours");
+  } else if (kind === "follow_up") {
+    const [row] = await db
+      .select({ id: outreach.id })
+      .from(outreach)
+      .where(and(eq(outreach.id, id), eq(outreach.userId, userId)))
       .limit(1);
     if (!row) throw new Error("not yours");
   } else {

@@ -90,3 +90,57 @@ export function looksLikeSoft404(title: string, text: string): boolean {
   const head = normalizeForMatch(`${title} ${text.slice(0, 600)}`);
   return /\b(page not found|404 not found|error 404|page (cannot|could not|can't) be found|page introuvable|seite nicht gefunden|no longer available)\b/.test(head);
 }
+
+export type PageLink = { href: string; text: string };
+
+/** Absolute http(s) links with their visible text (first `limit`, deduplicated). */
+export function htmlLinks(html: string, baseUrl: string, limit = 400): PageLink[] {
+  const out = new Map<string, PageLink>();
+  const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.size < limit) {
+    const raw = decodeEntities((m[1] ?? m[2] ?? m[3] ?? "").trim());
+    if (!raw || /^(javascript|data|tel):/i.test(raw)) continue;
+    let href: string;
+    try {
+      const u = new URL(raw, baseUrl);
+      if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "mailto:") continue;
+      u.hash = "";
+      href = u.toString();
+    } catch {
+      continue;
+    }
+    if (out.has(href)) continue;
+    const text = decodeEntities(m[4].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 200);
+    out.set(href, { href, text });
+  }
+  return [...out.values()];
+}
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+
+/**
+ * Email addresses exactly as written on the page: in the visible text or in
+ * mailto: links. Spelling, dots and capitalisation are preserved (BP §6A.1.6);
+ * obfuscated forms ("name [at] uni") are not decoded, because that would be a guess.
+ */
+export function pageEmails(text: string, links: PageLink[]): string[] {
+  const found = new Set<string>();
+  for (const m of text.matchAll(EMAIL_RE)) found.add(m[0].replace(/\.$/, ""));
+  for (const l of links) {
+    if (!l.href.toLowerCase().startsWith("mailto:")) continue;
+    const addr = decodeURIComponent(l.href.slice(7).split("?")[0]).trim();
+    if (new RegExp(`^${EMAIL_RE.source}$`).test(addr)) found.add(addr);
+  }
+  return [...found].slice(0, 200);
+}
+
+/** Signs that a page needs JavaScript to show its content. */
+export function looksJsRendered(html: string, text: string): boolean {
+  if (text.length > 1500) return false;
+  return (
+    /enable javascript|requires javascript|javascript is (disabled|required)|activer javascript/i.test(text) ||
+    /<div[^>]+id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(html) ||
+    text.length < 300
+  );
+}

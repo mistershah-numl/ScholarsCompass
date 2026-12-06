@@ -9,6 +9,8 @@ import { listDeadlines } from "@/lib/deadlines";
 import { pipelineCounts } from "@/lib/opportunities";
 import { BOARD_COLUMNS, BOARD_COLUMN_LABELS } from "@/lib/opportunities/constants";
 import { countdownLabel, daysUntil } from "@/lib/opportunities/dates";
+import { followUpsDue, outreachCounts } from "@/lib/professors";
+import { OUTREACH_TABS, OUTREACH_TAB_LABELS } from "@/lib/professors/constants";
 
 export const metadata = { title: "Dashboard" };
 
@@ -18,7 +20,13 @@ export default async function DashboardPage() {
   const firstName = profile.preferredName || ctx.user.name.split(" ")[0];
   const completeness = profileCompleteness(profile);
   const now = new Date();
-  const [deadlines, pipeline] = await Promise.all([listDeadlines(ctx.user.id, { since: now }), pipelineCounts(ctx.user.id)]);
+  const [deadlines, pipeline, outreach, dueFollowUps] = await Promise.all([
+    listDeadlines(ctx.user.id, { since: now }),
+    pipelineCounts(ctx.user.id),
+    outreachCounts(ctx.user.id, now),
+    followUpsDue(ctx.user.id, now),
+  ]);
+  const contacts = OUTREACH_TABS.reduce((a, t) => a + outreach[t], 0);
   const upcoming = deadlines.filter((d) => !d.snoozedUntil || d.snoozedUntil <= now).slice(0, 5);
   const tracked = Object.values(pipeline).reduce((a, b) => a + b, 0);
 
@@ -170,13 +178,63 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Professors</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {contacts ? (
+              <dl className="grid grid-cols-4 gap-2">
+                {OUTREACH_TABS.map((t) => (
+                  <div key={t} className="rounded-lg border p-2">
+                    <dt className="text-xs text-muted-foreground">{OUTREACH_TAB_LABELS[t]}</dt>
+                    <dd className="text-lg font-semibold">{outreach[t]}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-muted-foreground">No professors saved yet. Search for supervisors who match your research, or add one by hand.</p>
+            )}
+            <Link href="/dashboard/professors" className="mt-1 font-medium underline underline-offset-4">
+              {contacts ? "Open outreach" : "Find professors"}
+            </Link>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Follow-ups due</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {dueFollowUps.length ? (
+              <ul className="grid gap-2">
+                {dueFollowUps.map((f) => (
+                  <li key={f.outreachId} className="flex justify-between gap-3">
+                    <Link href={`/dashboard/professors/${f.professorId}?view=outreach`} className="min-w-0 truncate underline-offset-4 hover:underline">
+                      {f.name}
+                    </Link>
+                    <span className="shrink-0 text-muted-foreground">{f.university}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">Nothing due. When you mark an email as sent, a follow-up date is set and shows here when it arrives.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle>
             <h2>Coming later</h2>
           </CardTitle>
           <CardDescription>
-            Professor finding and outreach, CV tailoring, documents and the AI coach aren&apos;t available on this site yet. They will show up in the sidebar as they are turned on.
+            CV tailoring, documents and the AI coach aren&apos;t available on this site yet. They will show up in the sidebar as they are turned on.
           </CardDescription>
         </CardHeader>
         {!ctx.user.totpEnabled ? (

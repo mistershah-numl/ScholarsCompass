@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Deadlines" };
 
 const GROUP_LABELS: Record<DeadlineGroup, string> = { overdue: "Overdue", week: "This week", month: "This month", later: "Later" };
-const KIND_LABELS = { opportunity: "Application", personal: "Personal", interview: "Interview" } as const;
+const KIND_LABELS = { opportunity: "Application", personal: "Personal", interview: "Interview", follow_up: "Follow-up" } as const;
 
 export default async function DeadlinesPage({ searchParams }: PageProps<"/dashboard/deadlines">) {
   const ctx = await requireUser({ next: "/dashboard/deadlines" });
   const sp = await searchParams;
   const view = sp.view === "month" ? "month" : "list";
-  const kind = typeof sp.kind === "string" && ["opportunity", "personal", "interview"].includes(sp.kind) ? sp.kind : "";
+  const kind = typeof sp.kind === "string" && ["opportunity", "personal", "interview", "follow_up"].includes(sp.kind) ? sp.kind : "";
   const showDone = sp.done === "1";
   const [items, feed, profile] = await Promise.all([listDeadlines(ctx.user.id, { includeDone: showDone }), hasCalendarFeed(ctx.user.id), getProfile(ctx.user.id)]);
   const tz = profile.timezone ?? "UTC";
@@ -36,7 +36,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/dashbo
       <div>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Deadlines</h1>
         <p className="text-sm text-muted-foreground">
-          Deadlines of the opportunities you saved, your own deadlines and interviews. Times are shown in {tz.replace(/_/g, " ")}.
+          Deadlines of the opportunities you saved, your own deadlines, interviews and professor follow-ups. Times are shown in {tz.replace(/_/g, " ")}.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -49,7 +49,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/dashbo
           </Link>
         </nav>
         <span className="mx-2 h-5 w-px bg-border" aria-hidden="true" />
-        {(["", "opportunity", "personal", "interview"] as const).map((k) => (
+        {(["", "opportunity", "personal", "interview", "follow_up"] as const).map((k) => (
           <Link key={k || "all"} href={link({ kind: k })} aria-current={kind === k ? "true" : undefined} className={cn("rounded-full border px-3 py-1", kind === k ? "border-primary bg-primary/5" : "text-muted-foreground")}>
             {k ? KIND_LABELS[k] : "All"}
           </Link>

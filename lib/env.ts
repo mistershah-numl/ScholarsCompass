@@ -120,6 +120,18 @@ export const envSchema = z
     LATEX_WORKER_URL: optionalUrl,
     LATEX_WORKER_SECRET: optionalString,
 
+    // Headless-browser fetch worker for JavaScript-rendered pages (BP §6A.1 step 4)
+    FETCH_WORKER_URL: optionalUrl,
+    FETCH_WORKER_SECRET: optionalString,
+
+    // Background jobs (Inngest). Without these, jobs run in-process after the request.
+    INNGEST_EVENT_KEY: optionalString,
+    INNGEST_SIGNING_KEY: optionalString,
+    /** "1" to use a local Inngest dev server (npx inngest-cli dev). */
+    INNGEST_DEV: optionalString,
+    /** Self-hosted Inngest server URL. */
+    INNGEST_BASE_URL: optionalUrl,
+
     // Rate limiting: Postgres by default, Upstash Redis when both are set
     UPSTASH_REDIS_REST_URL: optionalUrl,
     UPSTASH_REDIS_REST_TOKEN: optionalString,
@@ -171,6 +183,15 @@ export const envSchema = z
         path: ["LATEX_WORKER_SECRET"],
         message: "LATEX_WORKER_SECRET is required when LATEX_WORKER_URL is set",
       });
+    }
+    if (env.FETCH_WORKER_URL && !env.FETCH_WORKER_SECRET) {
+      ctx.addIssue({ code: "custom", path: ["FETCH_WORKER_SECRET"], message: "FETCH_WORKER_SECRET is required when FETCH_WORKER_URL is set" });
+    }
+    if (env.FETCH_WORKER_SECRET && isWeakSecret(env.FETCH_WORKER_SECRET)) {
+      ctx.addIssue({ code: "custom", path: ["FETCH_WORKER_SECRET"], message: "FETCH_WORKER_SECRET is too weak; generate a random value" });
+    }
+    if (env.INNGEST_EVENT_KEY && !env.INNGEST_DEV && !env.INNGEST_SIGNING_KEY) {
+      ctx.addIssue({ code: "custom", path: ["INNGEST_SIGNING_KEY"], message: "INNGEST_SIGNING_KEY is required with INNGEST_EVENT_KEY (unless INNGEST_DEV=1)" });
     }
     if (env.LATEX_WORKER_SECRET && isWeakSecret(env.LATEX_WORKER_SECRET)) {
       ctx.addIssue({
