@@ -10,9 +10,9 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 - **Phases 0–5b done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
   applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
-  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR). See PLAN.md.
-- **Next: Phase 8** (projects and CV system).
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0010.
+  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace). See PLAN.md.
+- **Next: Phase 9** (plans and payments).
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0011.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -92,6 +92,10 @@ is committed.
 - **Documents:** `lib/documents` (`uploadDocument`/`replaceDocumentFile` check magic bytes, size and quota; versions in
   `document_files`/`document_texts`; `process.ts` extracts and OCRs in the background via `enqueueDocument`). Files
   are only served through `/api/documents/[id]/file` (signed URL, 5 min).
+- **Projects, links, CVs:** `lib/projects`, `lib/links` (`addLink` checks both ends; `linksOf` for either side),
+  `lib/cv` (versions are immutable: always `addVersion`; compile with `enqueueCvCompile`), `lib/cv/ai.ts` (tailor,
+  repair, shorten), `lib/latex` (worker client, upload rules, `explainLog`), `lib/statements`. Write LaTeX-heavy
+  TS with the editor tool, not shell heredocs (backslashes get collapsed).
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,

@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { Countdown, OpenStateBadge, VerificationBadge, flag, formatInstant, money, place } from "@/components/opportunities/bits";
 import { CopyContextButton } from "@/components/chat/copy-context";
 import { GatedEntityChat } from "@/components/chat/chat-gate";
+import { LinkedPanel } from "@/components/links/linked-panel";
 import { DetailActions } from "@/components/opportunities/detail-actions";
 import { TrackingPanel } from "@/components/opportunities/tracking-panel";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
 import { profileLite } from "@/lib/discovery/opportunities";
@@ -95,8 +97,11 @@ export default async function OpportunityPage({ params }: PageProps<"/dashboard/
           isCatalog={opp.visibility === "catalog"}
           editableFields={SUGGESTABLE_FIELDS}
         />
-        <div>
+        <div className="flex flex-wrap gap-2">
           <CopyContextButton scope="opportunity" entityId={opp.id} />
+          <Link href={`/dashboard/workspace?target=opportunity:${opp.id}`} className={buttonVariants({ variant: "outline" })}>
+            Prepare application
+          </Link>
         </div>
       </div>
 
@@ -141,6 +146,7 @@ export default async function OpportunityPage({ params }: PageProps<"/dashboard/
         </Card>
 
         <div className="grid content-start gap-6">
+          <LinkedPanel userId={ctx.user.id} type="opportunity" id={opp.id} />
           <Card>
             <CardHeader>
               <CardTitle>

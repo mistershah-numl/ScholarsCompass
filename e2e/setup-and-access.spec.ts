@@ -346,6 +346,24 @@ test("Phase 7: the documents library explains why uploads are off without storag
   await expect(page.getByText(/used/)).toBeVisible();
 });
 
+test("Phase 8: projects and CVs start empty, and a project can be added and edited", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/dashboard/, { timeout: 60_000 });
+  await page.goto("/dashboard/cvs");
+  await expect(page.getByText(/No CV yet/)).toBeVisible({ timeout: 60_000 });
+  await page.goto("/dashboard/projects");
+  await expect(page.getByText(/No projects yet/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "New project" }).click();
+  await page.getByLabel("Title").fill("IoT intrusion detection");
+  await page.getByLabel("One-line summary").fill("Detecting attacks on smart-home devices.");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "IoT intrusion detection" })).toBeVisible();
+  await expect(page.getByText("Nothing linked yet.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("One-line summary")).toHaveValue("Detecting attacks on smart-home devices.", { timeout: 60_000 });
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

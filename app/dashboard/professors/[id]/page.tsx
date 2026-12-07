@@ -7,7 +7,9 @@ import { AddEmailForm, CopyButton, OutreachPanel, ProfDetailActions } from "@/co
 import { ThreadActions } from "@/components/professors/mailbox-thread";
 import { CopyContextButton } from "@/components/chat/copy-context";
 import { GatedEntityChat } from "@/components/chat/chat-gate";
+import { LinkedPanel } from "@/components/links/linked-panel";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
 import { embedderFor, getStoredEmbedding } from "@/lib/embeddings";
@@ -125,8 +127,11 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
           isCatalog={prof.visibility === "catalog"}
           editableFields={PROF_SUGGESTABLE_FIELDS}
         />
-        <div>
+        <div className="flex flex-wrap gap-2">
           <CopyContextButton scope="professor" entityId={prof.id} />
+          <Link href={`/dashboard/workspace?target=professor:${prof.id}`} className={buttonVariants({ variant: "outline" })}>
+            Prepare application
+          </Link>
         </div>
       </div>
 
@@ -373,6 +378,7 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
 
       {view === "chat" ? <GatedEntityChat ctx={ctx} scope="professor" entityId={prof.id} /> : null}
 
+      {view === "related" ? <LinkedPanel userId={ctx.user.id} type="professor" id={prof.id} /> : null}
       {view === "related" ? <Related userId={ctx.user.id} prof={prof} coauthors={[...new Set(works.flatMap((w) => w.coauthors))]} /> : null}
     </div>
   );

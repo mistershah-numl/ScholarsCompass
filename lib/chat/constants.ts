@@ -34,7 +34,7 @@ export const CHAT_SUGGESTIONS: Record<Exclude<ChatScope, "coach">, string[]> = {
   project: ["How do I describe this project on my CV?", "Which opportunities fit this project?"],
 };
 
-export type ProposalKind = "update_tracking" | "create_reminder" | "open_composer" | "link_items";
+export type ProposalKind = "update_tracking" | "create_reminder" | "open_composer" | "link_items" | "tailor_cv";
 export type ProposalStatus = "pending" | "applied" | "dismissed";
 export type Proposal = { id: string; kind: ProposalKind; summary: string; input: Record<string, unknown>; status: ProposalStatus; error?: string };
 export type ToolNote = { name: string; label: string; ok: boolean };
@@ -49,6 +49,7 @@ export const TOOL_LABELS: Record<string, string> = {
   create_reminder: "Proposed a reminder",
   create_email_draft: "Prepared an email draft",
   link_items: "Proposed a link",
+  tailor_cv: "Proposed a tailored CV",
   web_lookup: "Looked it up on the web",
   read_document_excerpt: "Read a document",
   list_my_documents: "Looked at your documents",

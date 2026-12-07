@@ -1,9 +1,10 @@
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { opportunities, outreach, professors, savedOpportunities, users } from "@/lib/db/schema";
+import { cvVersions, opportunities, outreach, professors, projects, savedOpportunities, users } from "@/lib/db/schema";
 import { listDeadlines } from "@/lib/deadlines";
 import { attachableDocuments } from "@/lib/documents";
+import { linksOf } from "@/lib/links";
 import { getOpportunity } from "@/lib/opportunities";
 import { APPLICATION_STATUS_LABELS, FUNDING_TYPE_LABELS, OPPORTUNITY_TYPE_LABELS, type ApplicationStatus, type FundingType, type OpportunityType } from "@/lib/opportunities/constants";
 import { getProfessor } from "@/lib/professors";
@@ -188,4 +189,46 @@ export async function coachContext(userId: string, now = new Date()): Promise<En
 
 export function contextMarkdown(ctx: EntityContext, keys?: ContextSection["key"][]): string {
   return [`# ${ctx.title}`, ...ctx.sections.filter((s) => !keys || keys.includes(s.key)).map((s) => `## ${s.label}\n${s.markdown}`)].join("\n\n");
+}
+
+/** A project chat (SPEC §K.1): the project and what it links to. */
+export async function projectContext(userId: string, id: string): Promise<EntityContext | null> {
+  const [p] = await db.select().from(projects).where(and(eq(projects.userId, userId), eq(projects.id, id))).limit(1);
+  if (!p) return null;
+  const links = await linksOf(userId, "project", id);
+  const facts = join([
+    `### ${p.title}`,
+    line("Role", p.role),
+    line("Organisation or course", p.organisation),
+    line("Dates", [p.startDate, p.ongoing ? "present" : p.endDate].filter(Boolean).join(" – ")),
+    line("Summary", p.summary),
+    line("Tech", p.techTags),
+    line("Topics", p.topicTags),
+    line("Metrics", p.metrics),
+    line("Team size", p.teamSize),
+    line("Links", p.links.map((l) => `${l.label}: ${l.url}`)),
+    line("Publications", p.publications),
+    line("CV bullets", p.bullets),
+    p.details ? `\n${p.details.slice(0, 6000)}` : null,
+  ]);
+  const sections: ContextSection[] = [await profileSection(userId), { key: "facts", label: "Project", markdown: facts }];
+  if (links.length) sections.push({ key: "linked", label: "Linked items", markdown: links.map((l) => `- ${l.type}: ${l.title}`).join("\n") });
+  return { title: p.title, sections };
+}
+
+/** The application workspace chat (SPEC §L.1): the target, linked projects and CV versions for it. */
+export async function applicationContext(userId: string, targetType: "opportunity" | "professor", id: string): Promise<EntityContext | null> {
+  const base = targetType === "opportunity" ? await opportunityContext(userId, id) : await professorContext(userId, id);
+  if (!base) return null;
+  const links = await linksOf(userId, targetType, id);
+  const versions = await db
+    .select({ number: cvVersions.number, name: cvVersions.name, status: cvVersions.compileStatus, pages: cvVersions.pages })
+    .from(cvVersions)
+    .where(and(eq(cvVersions.userId, userId), eq(cvVersions.targetType, targetType), eq(cvVersions.targetId, id)))
+    .limit(10);
+  const linked = [
+    ...links.map((l) => `- ${l.type}${l.type === "project" && l.highlight ? " (highlight)" : ""}: ${l.title}`),
+    ...versions.map((v) => `- CV version v${v.number} "${v.name}" (${v.status}${v.pages ? `, ${v.pages} pages` : ""})`),
+  ].join("\n");
+  return { title: `Application: ${base.title}`, sections: [...base.sections, { key: "linked", label: "Linked projects and CVs", markdown: linked || "_Nothing linked yet._" }] };
 }

@@ -1,5 +1,7 @@
 import "server-only";
 import { logger } from "@/lib/logger";
+import { repairVersion } from "@/lib/cv/ai";
+import { compileVersion } from "@/lib/cv";
 import { processDocument, sweepStaleDocuments } from "@/lib/documents/process";
 import { advanceMailboxSync, connectionsDueForSync, requestSync, sweepStaleSyncs } from "@/lib/mailbox/sync";
 import { recheckSavedOpportunities } from "@/lib/opportunities/link-check";
@@ -108,4 +110,25 @@ export const documentProcess = inngest.createFunction(
   },
 );
 
-export const functions = [documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];
+/** SPEC §L.5: compile one CV version in the sandboxed worker. */
+export const cvCompile = inngest.createFunction(
+  { id: "cv-compile", triggers: [{ event: EVENTS.cvCompile }], retries: 1, concurrency: { limit: 4 } },
+  async ({ event, step }) => {
+    await step.run("compile", async () => {
+      await compileVersion(String((event.data as { versionId?: string }).versionId ?? ""));
+    });
+  },
+);
+
+/** SPEC §L.5: AI repair, up to 3 compiled attempts. One step: attempts depend on each other. */
+export const cvRepair = inngest.createFunction(
+  { id: "cv-repair", triggers: [{ event: EVENTS.cvRepair }], retries: 0, concurrency: { limit: 2 } },
+  async ({ event, step }) => {
+    const data = event.data as { userId?: string; versionId?: string };
+    await step.run("repair", async () => {
+      await repairVersion(String(data.userId ?? ""), String(data.versionId ?? ""));
+    });
+  },
+);
+
+export const functions = [cvCompile, cvRepair, documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];

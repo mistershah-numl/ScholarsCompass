@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentActions, DocumentMetaForm, DocumentTextEditor } from "@/components/documents/document-detail";
+import { LinkedPanel } from "@/components/links/linked-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
@@ -80,6 +81,7 @@ export default async function DocumentPage({ params }: PageProps<"/dashboard/doc
           </Card>
         </div>
         <div className="grid content-start gap-6">
+          <LinkedPanel userId={ctx.user.id} type="document" id={doc.id} />
           <Card>
             <CardHeader>
               <CardTitle>

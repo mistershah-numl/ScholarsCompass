@@ -349,3 +349,41 @@ Routine technical choices made during the build, with reasons. Newest last.
 93. **"Where it's used"** shows email drafts whose attachment list names the document; explicit links to
     applications and projects come with Phase 8.
 
+## Phase 8 — Projects and the CV system
+
+94. **One `entity_links` table, pairs stored in a fixed order** (`orderPair`) so a link is the same row from both
+    sides and removing it anywhere removes it everywhere. Allowed pairs: an item (project, document, CV version,
+    statement, email draft) with a target (opportunity, professor), or two projects. Both ends are re-checked for
+    ownership/visibility on every add and display; dead ends are skipped and cleaned when an item is deleted. The
+    `highlight` flag on a project ↔ target link pre-selects it when tailoring.
+95. **CVs are lines (`cvs`) of immutable versions (`cv_versions`).** Every edit, tailoring, repair or "shorten"
+    creates a new version; manual edits are a single autosaved draft per CV until "Save version". Text files live
+    in the version row; binary assets (images, fonts) in object storage, referenced by key and shared between
+    versions (deleted with the last version using them). Version numbers are allocated under a row lock.
+96. **Templates are generated, not filled by AI.** Three LaTeX templates built from the profile and projects, with
+    every value escaped (`tex()`), only http(s)/mailto links, and only standard TeX Live packages.
+97. **Uploads:** `.tex` or `.zip` (≤ 10 MB, ≤ 100 files, ≤ 30 MB expanded), the same path rules as the worker
+    (no `..`, absolute paths, `latexmkrc`, `texmf.cnf`, or unknown extensions), `__MACOSX` and dotfiles dropped, a
+    single top folder stripped. The main file is `main.tex` or the only document; otherwise the user picks it.
+    XeLaTeX is chosen when `fontspec` is loaded.
+98. **Compile results are honest:** `unavailable` when no worker is configured (no fake PDF), PDFs kept only in
+    object storage, logs turned into readable errors with line numbers and hints (`explainLog`), warnings shown
+    but not blocking. Missing packages, missing fonts and timeouts are `unrepairable`: AI repair stops at once
+    with the actionable message.
+99. **AI repair is minimal patches:** exact find/replace edits that must each match once, applied, saved as a new
+    version and compiled; at most 3 attempts, each charged `cv_repair`. Runs in the background (it can take
+    minutes); progress is stored on the failed version's `meta.repair`.
+100. **Tailoring and fact check:** the model returns a full LaTeX file using only the base CV, profile, selected
+     and highlighted projects, the default CV text and the target's facts. A deterministic check flags every
+     number, year, grade, percentage, URL and email in the output that appears in none of those sources; the
+     user sees them on the version. It cannot judge rewritten prose; the prompt forbids invention.
+101. **Word diff** is an LCS over word/whitespace tokens after trimming the common prefix and suffix, falling back
+     to lines (then to replace-all) above a size cap so it can't stall the server.
+102. **Statements:** outline first (saved on the statement, editable), then the text; every generation and every
+     save is an immutable version; a word count flags the limit; PDF export renders escaped Markdown (headings,
+     lists, bold, italics) through a LaTeX template with the worker.
+103. **Application workspace** is a page (`/dashboard/workspace?target=…`): target requirements, linked items,
+     and a workspace chat on the left; CV, statement, email and notes tabs on the right. The divider is
+     draggable and keyboard-adjustable, saved in `profiles.preferences.workspaceSplit`; on mobile the panes are
+     tabs. The workspace chat can propose `tailor_cv` and `link_items`; both apply only on click.
+

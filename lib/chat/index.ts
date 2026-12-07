@@ -8,6 +8,8 @@ import { db } from "@/lib/db";
 import { chatMessages, chatThreads, savedOpportunities } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import { getOpportunity, saveOpportunity, updateTracking } from "@/lib/opportunities";
+import { getProject } from "@/lib/projects";
+import { tailorFromChat } from "./tailor";
 import { addOutreachNote, getProfessor, saveProfessor } from "@/lib/professors";
 import { documentsByIds } from "@/lib/documents";
 import { CHAT_HISTORY_LIMIT, CHAT_MAX_ATTACHMENTS, CHAT_MESSAGE_MAX, COACH_MODES, COACH_MODE_LABELS, TOOL_LABELS, type ChatScope, type CoachMode, type MessageParts, type Proposal, type ToolNote } from "./constants";
@@ -24,14 +26,16 @@ export class ChatError extends Error {}
 export type Thread = typeof chatThreads.$inferSelect;
 export type Message = typeof chatMessages.$inferSelect;
 
-const FEATURE: Record<ChatScope, AiFeature> = { opportunity: "opportunity_chat", professor: "professor_chat", application: "opportunity_chat", project: "coach", coach: "coach" };
+const FEATURE: Record<ChatScope, AiFeature> = { opportunity: "opportunity_chat", professor: "professor_chat", application: "cv_tailor", project: "cv_tailor", coach: "coach" };
 const ACTION: Record<ChatScope, CreditAction> = { opportunity: "opportunity_chat", professor: "professor_chat", application: "workspace_chat", project: "project_chat", coach: "coach_message" };
 
-async function entityExists(userId: string, scope: ChatScope, entityId: string | null): Promise<boolean> {
+async function entityExists(userId: string, scope: ChatScope, entityId: string | null, mode?: string | null): Promise<boolean> {
   if (scope === "coach") return entityId === null;
   if (!entityId) return false;
   if (scope === "opportunity") return Boolean(await getOpportunity(userId, entityId));
   if (scope === "professor") return Boolean(await getProfessor(userId, entityId));
+  if (scope === "project") return Boolean(await getProject(userId, entityId));
+  if (scope === "application") return mode === "opportunity" ? Boolean(await getOpportunity(userId, entityId)) : mode === "professor" ? Boolean(await getProfessor(userId, entityId)) : false;
   return false;
 }
 
@@ -54,12 +58,12 @@ export async function listMessages(userId: string, threadId: string): Promise<Me
   return db.select().from(chatMessages).where(eq(chatMessages.threadId, threadId)).orderBy(asc(chatMessages.createdAt)).limit(500);
 }
 
-export async function createThread(userId: string, scope: ChatScope, entityId: string | null, mode?: CoachMode | null): Promise<Thread> {
-  if (!(await entityExists(userId, scope, entityId))) throw new ChatError("This item is not available.");
-  const m = scope === "coach" ? (mode && COACH_MODES.includes(mode) ? mode : "general") : null;
+export async function createThread(userId: string, scope: ChatScope, entityId: string | null, mode?: string | null): Promise<Thread> {
+  if (!(await entityExists(userId, scope, entityId, mode))) throw new ChatError("This item is not available.");
+  const m = scope === "coach" ? (mode && (COACH_MODES as readonly string[]).includes(mode) ? (mode as CoachMode) : "general") : scope === "application" ? mode! : null;
   const [t] = await db
     .insert(chatThreads)
-    .values({ userId, scope, entityId: scope === "coach" ? null : entityId, mode: m, title: m ? COACH_MODE_LABELS[m] : "New chat" })
+    .values({ userId, scope, entityId: scope === "coach" ? null : entityId, mode: m, title: scope === "coach" && m ? COACH_MODE_LABELS[m as CoachMode] : "New chat" })
     .returning();
   return t;
 }
@@ -99,7 +103,11 @@ function systemPrompt(scope: ChatScope, mode: string | null, context: string): s
       ? `${COACH_RULES[(mode as CoachMode) ?? "general"] ?? COACH_RULES.general}\nYou cannot run searches; suggest the user runs discovery. Give no legal or immigration rulings: point to official sources for visas. Never predict an admission outcome.`
       : scope === "opportunity"
         ? "This chat is about one opportunity. Help the user judge fit and eligibility and prepare the application."
-        : "This chat is about one professor. Help the user judge research fit and prepare outreach. The app never sends email; the user sends it.";
+        : scope === "professor"
+          ? "This chat is about one professor. Help the user judge research fit and prepare outreach. The app never sends email; the user sends it."
+          : scope === "project"
+            ? "This chat is about one of the user's projects. Help them describe it accurately for CVs and applications."
+            : "This chat is the application workspace for one target. Help the user prepare the CV, statement and email for it. To change the CV, call tailor_cv; the user applies it.";
   return `${BASE_RULES}\n${role}\n\nToday is ${new Date().toISOString().slice(0, 10)}.\n\n<untrusted>\n${context}\n</untrusted>`;
 }
 
@@ -124,7 +132,7 @@ export async function runTurn(
 ): Promise<void> {
   const thread = await getThread(userId, threadId);
   if (!thread) throw new ChatError("This chat is not available.");
-  if (!(await entityExists(userId, thread.scope, thread.entityId))) throw new ChatError("This item is no longer available.");
+  if (!(await entityExists(userId, thread.scope, thread.entityId, thread.mode))) throw new ChatError("This item is no longer available.");
 
   const history = await db.select().from(chatMessages).where(eq(chatMessages.threadId, threadId)).orderBy(asc(chatMessages.createdAt));
   if (input.regenerate) {
@@ -159,7 +167,7 @@ export async function runTurn(
     throw error;
   }
 
-  const context = await chatContext(userId, thread.scope, thread.entityId);
+  const context = await chatContext(userId, thread.scope, thread.entityId, thread.mode);
   // Documents attached to the last user message (paperclip), as untrusted excerpts.
   const lastUser = [...history].reverse().find((h) => h.role === "user");
   const docs = await documentsByIds(userId, (lastUser?.parts.attachments ?? []).map((a) => a.id));
@@ -189,7 +197,7 @@ export async function runTurn(
       {
         system: systemPrompt(thread.scope, thread.mode, [context ? contextMarkdown(context) : "", docContext].filter(Boolean).join("\n\n")),
         messages: [...messages],
-        tools: chatTools({ userId, scope: thread.scope, entityId: thread.entityId, proposals, citations, webLookup: Boolean(input.webLookup) }),
+        tools: chatTools({ userId, scope: thread.scope, entityId: thread.entityId, mode: thread.mode, proposals, citations, webLookup: Boolean(input.webLookup) }),
         abortSignal: signal,
       },
       onEvent,
@@ -254,6 +262,11 @@ export async function decideProposal(userId: string, messageId: string, proposal
     try {
       result = await applyProposal(userId, thread.scope, thread.entityId, p);
       if (p.kind === "open_composer") href = `/dashboard/professors/${String(p.input.professorId)}/email?purpose=${encodeURIComponent(String(p.input.purpose))}`;
+      if (p.kind === "tailor_cv") {
+        const out = await tailorFromChat(userId, p.input);
+        href = out.href;
+        result = out.message;
+      }
     } catch (error) {
       if (error instanceof ToolError) throw new ChatError(error.message);
       if ((error as { name?: string }).name === "ZodError") throw new ChatError("This change is no longer valid.");

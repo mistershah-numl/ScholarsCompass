@@ -46,6 +46,7 @@ export function ChatPanel({
   showThreadPicker = true,
   onThreadsChanged,
   webLookup,
+  mode,
 }: {
   scope: ChatScope;
   entityId: string | null;
@@ -58,6 +59,8 @@ export function ChatPanel({
   onThreadsChanged?: () => void;
   /** Offered when the site allows it; the cost is shown before the user turns it on. */
   webLookup?: { cost: number | null };
+  /** For the workspace chat: which kind of target it is about. */
+  mode?: "opportunity" | "professor";
 }) {
   const router = useRouter();
   const [threads, setThreads] = useState(initialThreads);
@@ -86,7 +89,7 @@ export function ChatPanel({
 
   async function ensureThread(): Promise<string | null> {
     if (threadId) return threadId;
-    const r = await newThreadAction(scope, entityId);
+    const r = await newThreadAction(scope, entityId, mode ?? null);
     if (!r.ok) {
       setError({ text: r.error });
       return null;
@@ -189,7 +192,7 @@ export function ChatPanel({
             disabled={streaming || busy}
             onClick={() =>
               startBusy(async () => {
-                const r = await newThreadAction(scope, entityId);
+                const r = await newThreadAction(scope, entityId, mode ?? null);
                 if (!r.ok) return setError({ text: r.error });
                 setThreads((t) => [r.data, ...t]);
                 setThreadId(r.data.id);

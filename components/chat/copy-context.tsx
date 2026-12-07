@@ -9,7 +9,7 @@ import type { ContextSection } from "@/lib/chat/context";
 import { copyContextAction } from "@/app/dashboard/chat/actions";
 
 /** Copy Context (SPEC §H.5): a clean Markdown block for any external AI tool, with sections the user can untick. */
-export function CopyContextButton({ scope, entityId }: { scope: ChatScope; entityId: string | null }) {
+export function CopyContextButton({ scope, entityId, mode }: { scope: ChatScope; entityId: string | null; mode?: "opportunity" | "professor" }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ title: string; sections: ContextSection[] } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -24,7 +24,7 @@ export function CopyContextButton({ scope, entityId }: { scope: ChatScope; entit
         setStatus(null);
         if (o && !data)
           start(async () => {
-            const r = await copyContextAction(scope, entityId);
+            const r = await copyContextAction(scope, entityId, mode ?? null);
             if (!r.ok) return setStatus(r.error);
             setData(r.data);
             setPicked(new Set(r.data.sections.map((s) => s.key)));

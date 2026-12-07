@@ -23,9 +23,10 @@ export async function listThreadsAction(scope: ChatScope, entityId: string | nul
   return ok(await listChatThreads(ctx.user.id, scope, entityId));
 }
 
-export async function newThreadAction(scope: ChatScope, entityId: string | null, mode?: CoachMode | null): Promise<ActionResult<Thread>> {
+export async function newThreadAction(scope: ChatScope, entityId: string | null, mode?: CoachMode | "opportunity" | "professor" | null): Promise<ActionResult<Thread>> {
   const ctx = await requireUser();
-  if (!CHAT_SCOPES.includes(scope) || (entityId !== null && !uuid.safeParse(entityId).success) || (mode && !COACH_MODES.includes(mode))) return fail("Not found.");
+  const modeOk = !mode || (scope === "coach" ? (COACH_MODES as readonly string[]).includes(mode) : scope === "application" && (mode === "opportunity" || mode === "professor"));
+  if (!CHAT_SCOPES.includes(scope) || (entityId !== null && !uuid.safeParse(entityId).success) || !modeOk) return fail("Not found.");
   const flag = scope === "coach" ? "coach" : "contextual_chat";
   if (!featureAllowed(ctx.settings.featureFlags, flag, ctx.isAdmin)) return fail(featureOffMessage(ctx.settings.featureFlags, flag));
   try {
@@ -104,10 +105,10 @@ export async function saveAnswerAsNoteAction(messageId: string): Promise<ActionR
 }
 
 /** Copy Context (SPEC §H.5): sections the user can untick before copying. */
-export async function copyContextAction(scope: ChatScope, entityId: string | null): Promise<ActionResult<{ title: string; sections: ContextSection[]; full: string }>> {
+export async function copyContextAction(scope: ChatScope, entityId: string | null, mode?: string | null): Promise<ActionResult<{ title: string; sections: ContextSection[]; full: string }>> {
   const ctx = await requireUser();
   if (!CHAT_SCOPES.includes(scope) || (entityId !== null && !uuid.safeParse(entityId).success)) return fail("Not found.");
-  const c = await chatContext(ctx.user.id, scope, entityId);
+  const c = await chatContext(ctx.user.id, scope, entityId, mode === "opportunity" || mode === "professor" ? mode : null);
   if (!c) return fail("This item is not available.");
   return ok({ title: c.title, sections: c.sections, full: contextMarkdown(c) });
 }

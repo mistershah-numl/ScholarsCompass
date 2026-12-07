@@ -18,4 +18,6 @@ export const EVENTS = {
   runRequested: "research/run.requested",
   mailboxSync: "mailbox/sync.requested",
   documentProcess: "documents/process.requested",
+  cvCompile: "cv/compile.requested",
+  cvRepair: "cv/repair.requested",
 } as const;

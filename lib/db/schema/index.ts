@@ -15,3 +15,4 @@ export * from "./mailbox";
 export * from "./credits";
 export * from "./chat";
 export * from "./documents";
+export * from "./projects";

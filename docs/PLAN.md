@@ -152,8 +152,19 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Admin document limits; data export lists documents | `app/dashboard/admin/site`, `lib/account` |
 | ☑ Tests: detection and extraction from PDF/DOCX/scan fixtures, CSP origins; E2E empty state | `lib/documents/documents.test.ts`, `tests/fixtures/documents` |
 
-## Phase 8 — Projects & CV system ☐ (SPEC)
-50/50 workspace, bidirectional linking, tailoring, immutable versions, compile via worker, repair loop, preview/rename/download, email drafts, notes. Problematic-LaTeX fixture suite.
+## Phase 8 — Projects & CV system ☑ (DB/E2E and live-worker verification pending)
+| Item | Where |
+|---|---|
+| ☑ Schema: projects, entity_links, cvs, cv_versions, statements, statement_versions (migration 0011) | `lib/db/schema/projects.ts` |
+| ☑ Projects with AI help (bullets, summary, tags; accept to apply), project chat | `lib/projects`, `app/dashboard/projects/*` |
+| ☑ Bidirectional links with type-ahead, highlights for tailoring, on every linkable page | `lib/links`, `components/links/*` |
+| ☑ CV templates (3), LaTeX import (.tex/.zip), drafts and immutable versions, rename, duplicate, delete with sent-email warning, default CV export | `lib/cv`, `lib/latex/files.ts`, `app/dashboard/cvs/*`, `app/api/cvs/*` |
+| ☑ Compile through the worker, readable errors, warnings, AI repair (≤ 3 compiled attempts), shorten to fit, word diff | `lib/latex/*`, `lib/cv/ai.ts`, `lib/cv/diff.ts` |
+| ☑ Tailoring with fact check (unsupported numbers, dates, grades flagged) | `lib/cv/ai.ts`, `lib/cv/factcheck.ts` |
+| ☑ Statements: outline → text, versions, word limit, PDF export | `lib/statements`, `app/dashboard/cvs/statements/*` |
+| ☑ CVs and drafts page with filters, ZIP of PDFs, bulk delete | `app/dashboard/cvs/page.tsx` |
+| ☑ Application workspace (50/50, draggable, remembered; tabs on mobile; workspace chat with tailor_cv/link_items) | `app/dashboard/workspace`, `components/workspace` |
+| ☑ Tests: problematic LaTeX fixture set (bounded actionable errors), uploads, templates escaping, diff, fact check, patches, links; worker test (when configured); IDOR/immutability integration; E2E | `lib/latex/latex.test.ts`, `lib/cv/cv.test.ts`, `tests/integration/{projects-cvs,latex-worker}.test.ts` |
 
 ## Phase 9 — Plans & payments ☐ (SPEC §M)
 Plans (amount + currency), receiving accounts (admin records, QR upload), two-step apply, proof upload, admin review, transactional idempotent approval, ledger. Concurrency double-approve test.

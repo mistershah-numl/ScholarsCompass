@@ -31,6 +31,8 @@ export type ProfilePreferences = {
   emailNotifications?: boolean;
   theme?: "system" | "light" | "dark";
   sidebarCollapsed?: boolean;
+  /** Application workspace divider, percent of the left pane (SPEC §L.1). */
+  workspaceSplit?: number;
 };
 
 /**

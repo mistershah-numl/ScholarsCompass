@@ -1,0 +1,57 @@
+[
+  {
+    "name": "missing-package",
+    "tex": "\\documentclass{article}\n\\usepackage{fontawesome9}\n\\begin{document}\nHello\n\\end{document}\n",
+    "log": "(./main.tex\nLaTeX2e <2024-11-01>\n! LaTeX Error: File `fontawesome9.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n! Emergency stop.\n<read *> \n         \nl.2 \\usepackage\n               {fontawesome9}^^M\n*** (cannot \\read from terminal in nonstop modes)\n",
+    "expect": { "first": "Package `fontawesome9` is not installed on this server.", "line": 2, "unrepairable": true }
+  },
+  {
+    "name": "undefined-command",
+    "tex": "\\documentclass{article}\n\\begin{document}\n\\cvitem{Skills}{LaTeX}\n\\end{document}\n",
+    "log": "./main.tex:3: Undefined control sequence.\nl.3 \\cvitem\n            {Skills}{LaTeX}\n",
+    "expect": { "first": "A command is not defined.", "line": 3, "unrepairable": false }
+  },
+  {
+    "name": "underscore-in-text",
+    "tex": "\\documentclass{article}\n\\begin{document}\nmy_project\n\\end{document}\n",
+    "log": "./main.tex:3: Missing $ inserted.\n<inserted text> \n                $\nl.3 my_\n       project\n",
+    "expect": { "first": "A math symbol is used outside math mode.", "line": 3, "unrepairable": false }
+  },
+  {
+    "name": "unbalanced-braces",
+    "tex": "\\documentclass{article}\n\\begin{document}\n\\textbf{Bold\n\\end{document}\n",
+    "log": "Runaway argument?\n{Bold \\end {document} \n./main.tex:5: File ended while scanning use of \\textbf .\n<inserted text> \n                \\par \n",
+    "expect": { "first": "File ended while scanning use of \\textbf .", "line": 5, "unrepairable": false }
+  },
+  {
+    "name": "missing-image",
+    "tex": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{photo.png}\n\\end{document}\n",
+    "log": "./main.tex:4: LaTeX Error: File `photo.png' not found.\n\nSee the LaTeX manual or LaTeX Companion for explanation.\nType  H <return>  for immediate help.\n",
+    "expect": { "first": "The file `photo.png` is missing.", "line": 4, "unrepairable": false }
+  },
+  {
+    "name": "ampersand",
+    "tex": "\\documentclass{article}\n\\begin{document}\nResearch & Development\n\\end{document}\n",
+    "log": "./main.tex:3: Misplaced alignment tab character &.\nl.3 Research &\n               Development\n",
+    "expect": { "first": "An & is used outside a table.", "line": 3, "unrepairable": false }
+  },
+  {
+    "name": "missing-font",
+    "tex": "\\documentclass{article}\n\\usepackage{fontspec}\n\\setmainfont{Comic Neue Pro}\n\\begin{document}\nHi\n\\end{document}\n",
+    "log": "! Package fontspec Error: \n(fontspec)                The font \"Comic Neue Pro\" cannot be found.\n\nl.3 \\setmainfont{Comic Neue Pro}\n",
+    "expect": { "first": "A font is not available on this server.", "line": 3, "unrepairable": true }
+  },
+  {
+    "name": "timeout",
+    "tex": "\\documentclass{article}\n\\begin{document}\n\\def\\x{\\x}\\x\n\\end{document}\n",
+    "log": "",
+    "error": "Compilation exceeded 60 s and was stopped.",
+    "expect": { "first": "Compilation took too long and was stopped.", "line": null, "unrepairable": true }
+  },
+  {
+    "name": "valid",
+    "tex": "\\documentclass{article}\n\\begin{document}\nA valid CV with R\\&D, 50\\% and my\\_project.\n\\end{document}\n",
+    "log": "Overfull \\hbox (1.2pt too wide) in paragraph at lines 3--3\nOutput written on main.pdf (1 page, 12345 bytes).\n",
+    "expect": { "first": null, "line": null, "unrepairable": false, "compiles": true }
+  }
+]

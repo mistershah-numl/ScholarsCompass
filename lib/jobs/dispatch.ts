@@ -2,6 +2,8 @@ import "server-only";
 import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { EVENTS, inngest, jobsEnabled } from "./client";
+import { repairVersion } from "@/lib/cv/ai";
+import { compileVersion } from "@/lib/cv";
 import { processDocument } from "@/lib/documents/process";
 import { driveSyncInline } from "@/lib/mailbox/sync";
 import { driveRunInline } from "./runs";
@@ -50,4 +52,30 @@ export async function enqueueDocument(documentId: string, options: { forceOcr?: 
   }
   after(() => processDocument(documentId, options));
   return "inline";
+}
+
+/** Compile a CV version in the background (SPEC §L.5). */
+export async function enqueueCvCompile(versionId: string): Promise<void> {
+  if (jobsEnabled()) {
+    try {
+      await inngest.send({ name: EVENTS.cvCompile, data: { versionId } });
+      return;
+    } catch (error) {
+      logger.warn({ err: error, versionId }, "inngest send failed; compiling in-process");
+    }
+  }
+  after(() => compileVersion(versionId).then(() => undefined));
+}
+
+/** AI repair of a failed version (up to 3 compiled attempts). */
+export async function enqueueCvRepair(userId: string, versionId: string): Promise<void> {
+  if (jobsEnabled()) {
+    try {
+      await inngest.send({ name: EVENTS.cvRepair, data: { userId, versionId } });
+      return;
+    } catch (error) {
+      logger.warn({ err: error, versionId }, "inngest send failed; repairing in-process");
+    }
+  }
+  after(() => repairVersion(userId, versionId).then(() => undefined));
 }

@@ -46,6 +46,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
+    "fflate": "^0.8.3",
     "inngest": "^4.27.0",
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.1",

@@ -15,7 +15,9 @@ import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, PRIORITIES, type Appli
 import { addOutreachNote, getProfessor, listProfessors, saveProfessor, setOutreachStatus, updateOutreach } from "@/lib/professors";
 import { DRAFT_PURPOSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, PRIORITY_GRADES, type OutreachStatus } from "@/lib/professors/constants";
 import type { ChatScope, Proposal } from "./constants";
-import { coachContext, contextMarkdown, opportunityContext, professorContext, profileSection } from "./context";
+import { addLink, describe, LinkError } from "@/lib/links";
+import { LINK_TYPES, linkAllowed, type LinkType } from "@/lib/links/constants";
+import { applicationContext, coachContext, contextMarkdown, opportunityContext, professorContext, profileSection, projectContext } from "./context";
 
 /**
  * Chat tools (SPEC §H.3). Read tools run at once on the user's own data and the
@@ -24,7 +26,7 @@ import { coachContext, contextMarkdown, opportunityContext, professorContext, pr
  * No tool can touch roles, plans, payments, credits, keys, settings or other users.
  */
 
-export type ToolContext = { userId: string; scope: ChatScope; entityId: string | null; proposals: Proposal[]; webLookup?: boolean; citations?: { title: string; url: string }[] };
+export type ToolContext = { userId: string; scope: ChatScope; entityId: string | null; mode?: string | null; proposals: Proposal[]; webLookup?: boolean; citations?: { title: string; url: string }[] };
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 
@@ -182,8 +184,44 @@ export function chatTools(ctx: ToolContext): Record<string, ChatTool> {
       description: "Read the facts, sources, the user's status and notes for the item this chat is about.",
       inputSchema: z.object({}),
       execute: async () => {
-        const c = ctx.scope === "opportunity" ? await opportunityContext(ctx.userId, ctx.entityId!) : ctx.scope === "professor" ? await professorContext(ctx.userId, ctx.entityId!) : null;
-        return c ? contextMarkdown(c, ["facts", "status", "activity"]) : "Not available.";
+        const c = await chatContext(ctx.userId, ctx.scope, ctx.entityId, ctx.mode);
+        return c ? contextMarkdown(c, ["facts", "status", "activity", "linked"]) : "Not available.";
+      },
+    };
+  }
+  const linkSchema = z.object({
+    item: z.object({ type: z.enum(LINK_TYPES), id: z.string().uuid() }).describe("The project, document, CV version, statement or email draft."),
+    target: z.object({ type: z.enum(LINK_TYPES), id: z.string().uuid() }).optional().describe("Omit to link to the item this chat is about."),
+  });
+  tools.link_items = {
+    description: "Propose linking one of the user's projects, documents, CV versions or statements to an opportunity or professor (or two projects). The user must click Apply.",
+    inputSchema: linkSchema,
+    execute: async (raw) => {
+      const l = linkSchema.safeParse(raw);
+      if (!l.success) return { error: "Say what to link." };
+      const here: { type: LinkType; id: string } | null =
+        ctx.scope === "application" ? (ctx.mode === "opportunity" || ctx.mode === "professor" ? { type: ctx.mode, id: ctx.entityId! } : null) : ctx.scope === "coach" ? null : { type: ctx.scope as LinkType, id: ctx.entityId! };
+      const target = l.data.target ?? here;
+      if (!target) return { error: "Say what to link it to." };
+      if (!linkAllowed(l.data.item.type, target.type)) return { error: "These items can't be linked." };
+      const [a, b] = await Promise.all([describe(ctx.userId, l.data.item.type, l.data.item.id), describe(ctx.userId, target.type, target.id)]);
+      if (!a || !b) return { error: "That item is not available." };
+      return propose(ctx, "link_items", `Link ${a.title} to ${b.title}`, { item: l.data.item, target });
+    },
+  };
+  if (ctx.scope === "application" && (ctx.mode === "opportunity" || ctx.mode === "professor")) {
+    const tailorInput = z.object({
+      instructions: z.string().max(1000).describe("What to change, e.g. 'focus on security research'."),
+      pageTarget: z.number().int().min(1).max(2).optional(),
+      emphasis: z.enum(["research", "industry", "teaching"]).optional(),
+    });
+    tools.tailor_cv = {
+      description: "Propose making a new tailored CV version for this target from the base CV, with the user's instructions. The user must click Apply (it costs credits).",
+      inputSchema: tailorInput,
+      execute: async (raw) => {
+        const t = tailorInput.safeParse(raw);
+        if (!t.success) return { error: "Give short instructions." };
+        return propose(ctx, "tailor_cv", `Tailor the CV: ${t.data.instructions.slice(0, 120)}`, { ...t.data, targetType: ctx.mode, targetId: ctx.entityId });
       },
     };
   }
@@ -238,10 +276,12 @@ export function chatTools(ctx: ToolContext): Record<string, ChatTool> {
 }
 
 /** Context for the system prompt. */
-export async function chatContext(userId: string, scope: ChatScope, entityId: string | null) {
+export async function chatContext(userId: string, scope: ChatScope, entityId: string | null, mode?: string | null) {
   if (scope === "opportunity") return opportunityContext(userId, entityId!);
   if (scope === "professor") return professorContext(userId, entityId!);
   if (scope === "coach") return coachContext(userId);
+  if (scope === "project") return projectContext(userId, entityId!);
+  if (scope === "application" && (mode === "opportunity" || mode === "professor")) return applicationContext(userId, mode, entityId!);
   return null;
 }
 
@@ -288,5 +328,16 @@ export async function applyProposal(userId: string, scope: ChatScope, entityId: 
     return "Applied.";
   }
   if (p.kind === "open_composer") return "Opening the composer.";
+  if (p.kind === "link_items") {
+    const item = p.input.item as { type: LinkType; id: string };
+    const target = p.input.target as { type: LinkType; id: string };
+    try {
+      await addLink(userId, item, target);
+    } catch (error) {
+      if (error instanceof LinkError) throw new ToolError(error.message);
+      throw error;
+    }
+    return "Linked.";
+  }
   throw new ToolError("This action is not available.");
 }
