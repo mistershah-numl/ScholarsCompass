@@ -1,4 +1,4 @@
-import { Download, Plus } from "lucide-react";
+import { Download, Inbox, Plus } from "lucide-react";
 import Link from "next/link";
 import { ProfDiscoverPanel, type ClientProfRun } from "@/components/professors/discover-panel";
 import { ProfessorList } from "@/components/professors/professor-list";
@@ -11,6 +11,7 @@ import { profileLite } from "@/lib/discovery/opportunities";
 import { latestProfessorRun, type ProfResult, type ProfRunReport } from "@/lib/discovery/professors";
 import { embedderFor, ensureEmbedding, profileText } from "@/lib/embeddings";
 import { logger } from "@/lib/logger";
+import { pendingSuggestionCount } from "@/lib/mailbox";
 import { listProfessors, outreachCounts, type ProfessorFilters, type ProfessorSort } from "@/lib/professors";
 import { ACTIVITY_LABELS, ACTIVITY_LEVELS, OUTREACH_TAB_LABELS, OUTREACH_TABS, PRIORITY_GRADES, type OutreachTab, type PriorityGrade } from "@/lib/professors/constants";
 import { getProfile } from "@/lib/profile";
@@ -29,7 +30,7 @@ export default async function ProfessorsPage({ searchParams }: PageProps<"/dashb
   const sp = await searchParams;
   const tab: Tab = (TABS as string[]).includes(str(sp.tab)) ? (str(sp.tab) as Tab) : "discover";
   const now = new Date();
-  const [profile, counts] = await Promise.all([getProfile(ctx.user.id), outreachCounts(ctx.user.id, now)]);
+  const [profile, counts, pendingMail] = await Promise.all([getProfile(ctx.user.id), outreachCounts(ctx.user.id, now), pendingSuggestionCount(ctx.user.id)]);
 
   return (
     <div className="grid gap-6">
@@ -38,7 +39,10 @@ export default async function ProfessorsPage({ searchParams }: PageProps<"/dashb
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Professors</h1>
           <p className="text-sm text-muted-foreground">Supervisors whose current affiliation is confirmed on an official page, and your outreach to them.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/professors/mailbox" className={buttonVariants({ variant: "outline" })}>
+            <Inbox aria-hidden="true" /> Mailbox{pendingMail ? ` (${pendingMail} to confirm)` : ""}
+          </Link>
           <a href="/dashboard/professors/export" download className={buttonVariants({ variant: "outline" })}>
             <Download aria-hidden="true" /> Export CSV
           </a>

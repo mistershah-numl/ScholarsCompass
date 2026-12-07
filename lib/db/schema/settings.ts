@@ -47,6 +47,12 @@ export const appSettings = pgTable(
     turnstileSecret: jsonb("turnstile_secret").$type<SealedValue>(),
     googleClientId: text("google_client_id"),
     googleClientSecret: jsonb("google_client_secret").$type<SealedValue>(),
+    /** Microsoft Entra app for Outlook mailbox import (BP §6A.3). Gmail import reuses the Google client. */
+    microsoftClientId: text("microsoft_client_id"),
+    microsoftClientSecret: jsonb("microsoft_client_secret").$type<SealedValue>(),
+    microsoftTenant: text("microsoft_tenant").notNull().default("common"),
+    /** Owner-controlled: may admins view users' imported mail (BP §6A.3, same rules as §5.3). Off by default. */
+    adminMailVisibility: boolean("admin_mail_visibility").notNull().default(false),
     email: jsonb("email").$type<EmailSettings>().notNull().default({ provider: "none" }),
     /** AI key policy, limits and logging (BP §4.3, §4.5, §5.3, §5.4). Parsed by lib/ai/settings.ts. */
     ai: jsonb("ai").$type<Record<string, unknown>>().notNull().default({}),

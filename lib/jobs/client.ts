@@ -16,4 +16,5 @@ export function jobsEnabled(): boolean {
 
 export const EVENTS = {
   runRequested: "research/run.requested",
+  mailboxSync: "mailbox/sync.requested",
 } as const;

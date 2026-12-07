@@ -4,13 +4,14 @@ import { getPublicOrigin } from "@/lib/request";
 import { isStorageConfigured } from "@/lib/storage";
 import Link from "next/link";
 import { parseLegal } from "@/lib/legal";
-import { EmailSettingsForm, LegalForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
+import { EmailSettingsForm, LegalForm, MailboxImportForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
 
 export const metadata = { title: "Site settings · Admin" };
 
 export default async function SiteSettingsPage() {
   const ctx = await requireAdmin({ next: "/dashboard/admin/site" });
   const s = ctx.settings;
+  const origin = await getPublicOrigin();
   const email = s.email;
   return (
     <div className="grid gap-6">
@@ -64,7 +65,29 @@ export default async function SiteSettingsPage() {
               hasGoogleSecret: Boolean(s.googleClientSecret),
               turnstileSiteKey: s.turnstileSiteKey ?? "",
               hasTurnstileSecret: Boolean(s.turnstileSecret),
-              callbackUrl: `${await getPublicOrigin()}/api/auth/google/callback`,
+              callbackUrl: `${origin}/api/auth/google/callback`,
+            }}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Mailbox import</h2>
+          </CardTitle>
+          <CardDescription>Lets users import the outreach they already sent from Gmail or Outlook (read-only). Turn the feature on or off under Access.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MailboxImportForm
+            defaults={{
+              microsoftClientId: s.microsoftClientId ?? "",
+              hasMicrosoftSecret: Boolean(s.microsoftClientSecret),
+              microsoftTenant: s.microsoftTenant ?? "common",
+              adminMailVisibility: s.adminMailVisibility,
+              isOwner: ctx.isOwner,
+              googleConfigured: Boolean(s.googleClientId && s.googleClientSecret),
+              gmailCallback: `${origin}/api/mailbox/callback/gmail`,
+              outlookCallback: `${origin}/api/mailbox/callback/outlook`,
             }}
           />
         </CardContent>

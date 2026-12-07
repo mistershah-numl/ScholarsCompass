@@ -1,3 +1,4 @@
+import { findMailboxContact, mailboxContacts } from "@/lib/mailbox";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -595,6 +596,7 @@ export async function advanceProfessorRun(runId: string, injected?: ProfDiscover
     }
     report.semantic = profileVec !== null;
     const contacted = await contactedPeople(userId);
+    const mailContacts = await mailboxContacts(userId);
     const dismissed = await dismissedProfessorKeys(userId);
     const final: ProfResult[] = [];
     for (const [i, r] of state.verified.entries()) {
@@ -608,7 +610,8 @@ export async function advanceProfessorRun(runId: string, injected?: ProfDiscover
         skip("not_relevant", r.profileUrl, r.name, "No recruiting signal found (you asked for recruiting professors only).");
         continue;
       }
-      const hit = findContacted(contacted, { fullName: r.name, university: r.university, movedFrom: r.movedFrom });
+      // SPEC §G: also people found in an imported mailbox, by email or by name at the same organisation.
+      const hit = findContacted(contacted, { fullName: r.name, university: r.university, movedFrom: r.movedFrom }) ?? findMailboxContact(mailContacts, { name: r.name, emails: r.emails.map((e) => e.email), profileUrl: r.profileUrl });
       if (hit) {
         skip("already_contacted", r.profileUrl, r.name, `You contacted them on ${hit.at.toISOString().slice(0, 10)}.`);
         continue;

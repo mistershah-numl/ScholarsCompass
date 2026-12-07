@@ -11,3 +11,4 @@ export * from "./profile";
 export * from "./opportunities";
 export * from "./professors";
 export * from "./embeddings";
+export * from "./mailbox";

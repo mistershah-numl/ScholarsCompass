@@ -114,8 +114,20 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Admin: professor queue, records, duplicates, merge, publish, record edit; worker/jobs/semantic status on overview | `lib/professors/admin.ts`, `app/dashboard/admin/catalog/*` |
 | ☑ Tests: recorded-fixture run (moved professor at new university, guessed email never stored, already-contacted filtered, repeat runs no duplicates), Mark Sent + tabs, owner scoping, merge/publish; scholar/verify/normalize units; worker units; E2E declined → Closed persists after reload | `tests/integration/professors.test.ts`, `lib/{scholar,professors}/*.test.ts`, `workers/fetch/lib.test.ts`, `e2e/` |
 
-## Phase 5b — Mailbox import ☐
-Gmail + Graph OAuth (encrypted tokens), sent-mail scan, thread/reply/bounce classification, follow-up recommendations, XLSX/CSV export (`exceljs`). Fixture mailbox tests.
+## Phase 5b — Mailbox import ☑ (DB/E2E verification pending: database credentials in `.env` rejected on 2026-12-07)
+| Item | Where |
+|---|---|
+| ☑ Schema: `mailbox_connections`, `mailbox_threads` (migration 0008); Microsoft app + admin-visibility settings | `lib/db/schema/mailbox.ts`, `drizzle/0008_mailbox.sql` |
+| ☑ Gmail (`gmail.readonly`) and Graph (`Mail.Read`) OAuth, sealed tokens, refresh, revoke, disclosure gate | `lib/mailbox/oauth.ts`, `app/api/mailbox/*` |
+| ☑ Read-only API clients (Gmail threads, Graph conversations), parsing, quote and signature stripping | `lib/mailbox/providers.ts`, `lib/mailbox/parse.ts` |
+| ☑ Outreach detection, reply rules (+ optional grounded AI), bounces, auto-replies, follow-up advice | `lib/mailbox/classify.ts`, `lib/mailbox/sync.ts` |
+| ☑ Resumable sync (Inngest or in-process), daily re-sync, notification for new suggestions | `lib/mailbox/sync.ts`, `lib/jobs/*` |
+| ☑ Linking to professors/outreach, confirm/dismiss suggestions, bounce handling + corrected address, add/link by hand | `lib/mailbox/index.ts`, `components/professors/mailbox-thread.tsx` |
+| ☑ Settings → Mailboxes (disclosure, status, scan settings, sync, disconnect, delete imported mail) | `app/dashboard/settings/mailboxes/*` |
+| ☑ Professors → Mailbox (per-mailbox views, filters), outreach tab card, discovery skips mailbox contacts | `app/dashboard/professors/mailbox/*`, `lib/discovery/professors.ts` |
+| ☑ XLSX (Summary, per mailbox, Suggested Professors) and CSV export | `lib/mailbox/export.ts` |
+| ☑ Admin: Microsoft app, owner-only visibility toggle, audited per-user mail view; privacy page and data export | `app/dashboard/admin/site/*`, `app/dashboard/admin/users/[id]/mail`, `lib/legal`, `lib/account` |
+| ☑ Tests: fictional Gmail/Graph fixtures; parse/classify/provider units; integration (statuses, bounce, advice, linking, confirm flow, re-sync idempotent, xlsx read back, delete); E2E empty states | `lib/mailbox/*.test.ts`, `tests/integration/mailbox.test.ts`, `e2e/` |
 
 ## Phase 6 — Contextual AI + Coach ☐ (SPEC)
 Opportunity/professor chats with controlled tools, Markdown rendering (sanitised), Copy Context, Coach with separate credit pool, BYOK accounting tests, tool-safety tests.

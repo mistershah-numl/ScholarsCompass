@@ -1,5 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
+import { advanceMailboxSync, connectionsDueForSync, requestSync, sweepStaleSyncs } from "@/lib/mailbox/sync";
 import { recheckSavedOpportunities } from "@/lib/opportunities/link-check";
 import { reverifySavedProfessors } from "@/lib/professors/recheck";
 import { sweepStaleRuns } from "@/lib/research/runs";
@@ -64,4 +65,36 @@ export const staleRunSweeper = inngest.createFunction(
   },
 );
 
-export const functions = [researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper];
+/** BP §6A.3: one mailbox sync as resumable steps. */
+export const mailboxSync = inngest.createFunction(
+  { id: "mailbox-sync", triggers: [{ event: EVENTS.mailboxSync }], retries: 2, concurrency: { limit: 5 } },
+  async ({ event, step }) => {
+    const connectionId = String((event.data as { connectionId?: string }).connectionId ?? "");
+    for (let i = 0; i < MAX_STEPS; i++) {
+      const outcome = await step.run(`advance-${i}`, () => advanceMailboxSync(connectionId));
+      if (outcome === "done") return { connectionId, steps: i + 1 };
+    }
+    return { connectionId, steps: MAX_STEPS };
+  },
+);
+
+/** Daily sync of every connected mailbox (new replies, bounces, aging recommendations). */
+export const dailyMailboxSync = inngest.createFunction(
+  { id: "daily-mailbox-sync", triggers: [{ cron: "TZ=UTC 0 5 * * *" }], retries: 1 },
+  async ({ step }) => {
+    const due = await step.run("list", async () => {
+      await sweepStaleSyncs();
+      return connectionsDueForSync();
+    });
+    let queued = 0;
+    for (const c of due) {
+      const ok = await step.run(`queue-${c.id}`, () => requestSync(c.userId, c.id));
+      if (!ok) continue;
+      await step.sendEvent(`send-${c.id}`, { name: EVENTS.mailboxSync, data: { connectionId: c.id } });
+      queued++;
+    }
+    return { queued };
+  },
+);
+
+export const functions = [researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];

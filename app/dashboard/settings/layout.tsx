@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/dashboard/settings", label: "Account", exact: true },
   { href: "/dashboard/settings/security", label: "Security" },
   { href: "/dashboard/settings/api-keys", label: "API keys" },
+  { href: "/dashboard/settings/mailboxes", label: "Mailboxes" },
   { href: "/dashboard/settings/notifications", label: "Notifications" },
   { href: "/dashboard/settings/appearance", label: "Appearance" },
   { href: "/dashboard/settings/data", label: "Data and privacy" },

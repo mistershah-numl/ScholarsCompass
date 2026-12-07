@@ -21,6 +21,8 @@ import { describeUserAgent, formatDate, formatDateTime } from "@/lib/format";
 import { getProfile, profileCompleteness } from "@/lib/profile";
 import { CURRENT_STATUS_LABELS, DEGREE_TYPE_LABELS, FUNDING_LABELS, type CurrentStatus, type DegreeType, type FundingRequirement } from "@/lib/profile/constants";
 import { countryName } from "@/lib/profile/reference";
+import { adminCanViewMail, adminMailboxSummary } from "@/lib/mailbox";
+import { MAIL_PROVIDER_LABELS } from "@/lib/mailbox/constants";
 import { AiOverrideSelect, UserKeyActions } from "./user-detail-client";
 
 export const metadata = { title: "User · Admin" };
@@ -82,7 +84,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
       .from(recoveryCodes)
       .where(eq(recoveryCodes.userId, id)),
   ]);
-  const [spend, profile] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id)]);
+  const [spend, profile, mailboxes] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id)]);
   const strength = profileCompleteness(profile);
   const actor = { id: ctx.user.id, role: ctx.user.role };
   const target = { id: user.id, role: user.role ?? null };
@@ -250,6 +252,40 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
             </Table>
           ) : (
             <p className="text-sm text-muted-foreground">This user has not added any API keys.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Connected mailboxes</h2>
+          </CardTitle>
+          <CardDescription>
+            {ctx.settings.adminMailVisibility
+              ? "Imported mail can be viewed for mailboxes connected while administrator visibility was on. Each view is audited."
+              : "Imported mail is private to the user on this site. Only the connection details are shown."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {mailboxes.length ? (
+            <ul className="grid gap-2 text-sm">
+              {mailboxes.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-medium">{m.label}</span>
+                  <span className="text-muted-foreground">
+                    {MAIL_PROVIDER_LABELS[m.provider]} · {m.status} · {m.threads} thread{m.threads === 1 ? "" : "s"} · last sync {m.lastSyncedAt ? formatDateTime(m.lastSyncedAt) : "never"}
+                  </span>
+                  {adminCanViewMail(ctx.settings.adminMailVisibility, m) ? (
+                    <Link href={`/dashboard/admin/users/${user.id}/mail?connection=${m.id}`} className="underline underline-offset-4">
+                      View imported mail
+                    </Link>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No mailbox connected.</p>
           )}
         </CardContent>
       </Card>

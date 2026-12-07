@@ -1,0 +1,696 @@
+{
+ "account": "alex.student@example.com",
+ "pages": [
+  {
+   "messages": [
+    {
+     "id": "m1",
+     "threadId": "t-doe"
+    },
+    {
+     "id": "m3",
+     "threadId": "t-tremblay"
+    },
+    {
+     "id": "m5",
+     "threadId": "t-lee"
+    }
+   ],
+   "nextPageToken": "page-2"
+  },
+  {
+   "messages": [
+    {
+     "id": "m7",
+     "threadId": "t-osei"
+    },
+    {
+     "id": "m8",
+     "threadId": "t-osei"
+    },
+    {
+     "id": "m9",
+     "threadId": "t-ivanova"
+    },
+    {
+     "id": "m11",
+     "threadId": "t-friend"
+    }
+   ]
+  }
+ ],
+ "threads": {
+  "t-doe": {
+   "id": "t-doe",
+   "messages": [
+    {
+     "id": "m1",
+     "threadId": "t-doe",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1772463600000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "\"Doe, Jane\" <jane.doe@cs.northfield.edu>"
+       },
+       {
+        "name": "Subject",
+        "value": "Prospective MSc student - IoT security"
+       },
+       {
+        "name": "Date",
+        "value": "2026-03-02T15:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBQcm9mLiBEb2UsCgpJIGFtIHdyaXRpbmcgdG8gYXNrIHdoZXRoZXIgeW91IGFyZSB0YWtpbmcgTVNjIHN0dWRlbnRzIGZvciBGYWxsIDIwMjcuIE15IHdvcmsgb24gaW50cnVzaW9uIGRldGVjdGlvbiBmb3IgSW9UIG5ldHdvcmtzIGZpdHMgeW91ciBsYWIuCgpCZXN0IHJlZ2FyZHMsCkFsZXggU3R1ZGVudApCU2MgQ29tcHV0ZXIgRW5naW5lZXJpbmcsIEV4YW1wbGUgSW5zdGl0dXRlCisxIDU1NSAwMTAwIHwgaHR0cHM6Ly9hbGV4LmV4YW1wbGUuY29tCg",
+           "size": 262
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m2",
+     "threadId": "t-doe",
+     "labelIds": [
+      "INBOX"
+     ],
+     "internalDate": "1772703000000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Jane Doe <jane.doe@cs.northfield.edu>"
+       },
+       {
+        "name": "To",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "Subject",
+        "value": "Re: Prospective MSc student - IoT security"
+       },
+       {
+        "name": "Date",
+        "value": "2026-03-05T09:30:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "SGkgQWxleCwKClRoYW5rcyBmb3IgeW91ciBpbnRlcmVzdC4gSSB3b3VsZCBiZSBoYXBweSB0byBoYXZlIGEgY2FsbCBuZXh0IHdlZWsuIFBsZWFzZSBhbHNvIHNlbmQgbWUgeW91ciBDViBhbmQgdHJhbnNjcmlwdHMuCgpKYW5lCgpPbiBNb24sIE1hciAyLCAyMDI2IGF0IDEwOjAwIEFNIEFsZXggU3R1ZGVudCA8YWxleC5zdHVkZW50QGV4YW1wbGUuY29tPiB3cm90ZToKPiBEZWFyIFByb2YuIERvZSwKPiBJIGFtIHdyaXRpbmcgdG8gYXNr",
+           "size": 249
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "t-tremblay": {
+   "id": "t-tremblay",
+   "messages": [
+    {
+     "id": "m3",
+     "threadId": "t-tremblay",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1770724800000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "Prof. Marc Tremblay <m.tremblay@riverton.ac.uk>"
+       },
+       {
+        "name": "Subject",
+        "value": "PhD supervision enquiry"
+       },
+       {
+        "name": "Date",
+        "value": "2026-02-10T12:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBQcm9mZXNzb3IgVHJlbWJsYXksCgpJIGFtIGludGVyZXN0ZWQgaW4gZG9pbmcgYSBQaEQgaW4gYmxvY2tjaGFpbiBzZWN1cml0eSB1bmRlciB5b3VyIHN1cGVydmlzaW9uLgoKQmVzdCByZWdhcmRzLApBbGV4IFN0dWRlbnQKQlNjIENvbXB1dGVyIEVuZ2luZWVyaW5nLCBFeGFtcGxlIEluc3RpdHV0ZQorMSA1NTUgMDEwMCB8IGh0dHBzOi8vYWxleC5leGFtcGxlLmNvbQo",
+           "size": 215
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m4",
+     "threadId": "t-tremblay",
+     "labelIds": [
+      "INBOX"
+     ],
+     "internalDate": "1770724805000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Mail Delivery Subsystem <mailer-daemon@googlemail.com>"
+       },
+       {
+        "name": "To",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "Subject",
+        "value": "Delivery Status Notification (Failure)"
+       },
+       {
+        "name": "Date",
+        "value": "2026-02-10T12:00:05Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "QWRkcmVzcyBub3QgZm91bmQKCllvdXIgbWVzc2FnZSB3YXNuJ3QgZGVsaXZlcmVkIHRvIG0udHJlbWJsYXlAcml2ZXJ0b24uYWMudWsgYmVjYXVzZSB0aGUgYWRkcmVzcyBjb3VsZG4ndCBiZSBmb3VuZC4",
+           "size": 116
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "t-lee": {
+   "id": "t-lee",
+   "messages": [
+    {
+     "id": "m5",
+     "threadId": "t-lee",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1775116800000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "sam.lee@uni-hollow.de"
+       },
+       {
+        "name": "Subject",
+        "value": "Master by Research opportunity"
+       },
+       {
+        "name": "Date",
+        "value": "2026-04-02T08:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBEci4gU2FtIExlZSwKCkkgd291bGQgbGlrZSB0byBhcHBseSBmb3IgYSBNYXN0ZXIgYnkgUmVzZWFyY2ggcG9zaXRpb24gaW4geW91ciBncm91cC4KCkJlc3QgcmVnYXJkcywKQWxleCBTdHVkZW50CkJTYyBDb21wdXRlciBFbmdpbmVlcmluZywgRXhhbXBsZSBJbnN0aXR1dGUKKzEgNTU1IDAxMDAgfCBodHRwczovL2FsZXguZXhhbXBsZS5jb20K",
+           "size": 201
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m6",
+     "threadId": "t-lee",
+     "labelIds": [
+      "INBOX"
+     ],
+     "internalDate": "1775296800000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Sam Lee <sam.lee@uni-hollow.de>"
+       },
+       {
+        "name": "To",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "Subject",
+        "value": "Re: Master by Research opportunity"
+       },
+       {
+        "name": "Date",
+        "value": "2026-04-04T10:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBBbGV4LAoKVGhhbmsgeW91IGZvciB5b3VyIG1lc3NhZ2UuIFVuZm9ydHVuYXRlbHkgSSBhbSBub3QgdGFraW5nIG5ldyBzdHVkZW50cyB0aGlzIHllYXIuIEdvb2QgbHVjayB3aXRoIHlvdXIgc2VhcmNoLgoKU2Ft",
+           "size": 126
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "t-osei": {
+   "id": "t-osei",
+   "messages": [
+    {
+     "id": "m7",
+     "threadId": "t-osei",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1775052000000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "Kwame Osei <k.osei@northfield.edu>"
+       },
+       {
+        "name": "Subject",
+        "value": "Prospective PhD student"
+       },
+       {
+        "name": "Date",
+        "value": "2026-04-01T14:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBQcm9mZXNzb3IgT3NlaSwKCkkgYW0gYSBwcm9zcGVjdGl2ZSBQaEQgc3R1ZGVudCBpbnRlcmVzdGVkIGluIGZlZGVyYXRlZCBsZWFybmluZy4KCkJlc3QgcmVnYXJkcywKQWxleCBTdHVkZW50CkJTYyBDb21wdXRlciBFbmdpbmVlcmluZywgRXhhbXBsZSBJbnN0aXR1dGUKKzEgNTU1IDAxMDAgfCBodHRwczovL2FsZXguZXhhbXBsZS5jb20K",
+           "size": 198
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m8",
+     "threadId": "t-osei",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1776693600000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "Kwame Osei <k.osei@northfield.edu>"
+       },
+       {
+        "name": "Subject",
+        "value": "Re: Prospective PhD student"
+       },
+       {
+        "name": "Date",
+        "value": "2026-04-20T14:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "RGVhciBQcm9mZXNzb3IgT3NlaSwKCkkgd2FudGVkIHRvIGZvbGxvdyB1cCBvbiBteSBwcmV2aW91cyBlbWFpbCBhYm91dCBQaEQgc3VwZXJ2aXNpb24uCgpCZXN0IHJlZ2FyZHMsCkFsZXggU3R1ZGVudApCU2MgQ29tcHV0ZXIgRW5naW5lZXJpbmcsIEV4YW1wbGUgSW5zdGl0dXRlCisxIDU1NSAwMTAwIHwgaHR0cHM6Ly9hbGV4LmV4YW1wbGUuY29tCg",
+           "size": 199
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "t-ivanova": {
+   "id": "t-ivanova",
+   "messages": [
+    {
+     "id": "m9",
+     "threadId": "t-ivanova",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1779962400000",
+     "payload": {
+      "mimeType": "multipart/alternative",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "Rita Ivanova <r.ivanova@northfield.edu>"
+       },
+       {
+        "name": "Subject",
+        "value": "Graduate research in robotics"
+       },
+       {
+        "name": "Date",
+        "value": "2026-05-28T10:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "text/html",
+        "body": {
+         "data": "PHA-RGVhciBEci4gSXZhbm92YSw8L3A-PHA-SSBhbSBhcHBseWluZyBmb3IgZ3JhZHVhdGUgcmVzZWFyY2ggcG9zaXRpb25zIChNU2MpIGluIHJvYm90aWNzLjwvcD48cD5LaW5kIHJlZ2FyZHMsPGJyPkFsZXggU3R1ZGVudDwvcD4",
+         "size": 131
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "m10",
+     "threadId": "t-ivanova",
+     "labelIds": [
+      "INBOX"
+     ],
+     "internalDate": "1779962460000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Rita Ivanova <r.ivanova@northfield.edu>"
+       },
+       {
+        "name": "To",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "Subject",
+        "value": "Automatic reply: Graduate research in robotics"
+       },
+       {
+        "name": "Date",
+        "value": "2026-05-28T10:01:00Z"
+       },
+       {
+        "name": "Auto-Submitted",
+        "value": "auto-replied"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "SSBhbSBvdXQgb2YgdGhlIG9mZmljZSB1bnRpbCBKdW5lIDEwLg",
+           "size": 37
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "t-friend": {
+   "id": "t-friend",
+   "messages": [
+    {
+     "id": "m11",
+     "threadId": "t-friend",
+     "labelIds": [
+      "SENT"
+     ],
+     "internalDate": "1777658400000",
+     "payload": {
+      "mimeType": "multipart/mixed",
+      "headers": [
+       {
+        "name": "From",
+        "value": "Alex Student <alex.student@example.com>"
+       },
+       {
+        "name": "To",
+        "value": "Chris <chris.friend@gmail.com>"
+       },
+       {
+        "name": "Subject",
+        "value": "Dinner on Friday?"
+       },
+       {
+        "name": "Date",
+        "value": "2026-05-01T18:00:00Z"
+       }
+      ],
+      "parts": [
+       {
+        "mimeType": "multipart/alternative",
+        "parts": [
+         {
+          "mimeType": "text/plain",
+          "body": {
+           "data": "QXJlIHdlIHN0aWxsIG9uIGZvciBGcmlkYXk_IEkgY2FuIGJyaW5nIHRoZSBQaEQgY29taWNzIGJvb2suCgpCZXN0IHJlZ2FyZHMsCkFsZXggU3R1ZGVudApCU2MgQ29tcHV0ZXIgRW5naW5lZXJpbmcsIEV4YW1wbGUgSW5zdGl0dXRlCisxIDU1NSAwMTAwIHwgaHR0cHM6Ly9hbGV4LmV4YW1wbGUuY29tCg",
+           "size": 172
+          }
+         },
+         {
+          "mimeType": "text/html",
+          "body": {
+           "data": "PHA-aWdub3JlZDwvcD4",
+           "size": 14
+          }
+         }
+        ]
+       },
+       {
+        "mimeType": "application/pdf",
+        "filename": "CV.pdf",
+        "body": {
+         "attachmentId": "att1",
+         "size": 1000
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

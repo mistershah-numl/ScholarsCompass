@@ -251,3 +251,52 @@ Routine technical choices made during the build, with reasons. Newest last.
     (Phase 6/9 ledger); "fill from page" for hand-added professors; deleting stored emails from the edit form
     (they can be reported); semantic "match from catalog" for opportunities (professors only for now).
 
+## Phase 5b — Mailbox import
+
+69. **Mailbox sync has its own state on `mailbox_connections`**, not a `research_runs` row: research runs allow one
+    active run per user, and a user must be able to sync a mailbox while a professor search runs. Same resumable
+    pattern (`advanceMailboxSync` → `more|done`, Inngest step loop or in-process `after()`), a heartbeat, and a
+    15-minute stale sweep. A daily job (05:00 UTC) re-syncs active connections so new replies and aging follow-up
+    advice appear without the user asking.
+70. **Gmail and Graph are called with `fetch` directly, not `safe-fetch`.** The hosts are fixed
+    (`gmail.googleapis.com`, `graph.microsoft.com`); Graph `@odata.nextLink` is followed only when it starts with
+    the Graph base URL. 401/403 mark the connection "needs reconnecting"; 429/5xx retry once.
+71. **Read-only scopes only** (`gmail.readonly`; `Mail.Read` + `User.Read` + `offline_access`). Gmail reuses the
+    Google sign-in OAuth client; Outlook needs a Microsoft Entra app configured in Admin → Site settings. Tokens are
+    sealed with the master key under a per-user context (`mailbox:tokens:<userId>`); disconnecting revokes at
+    Google (Microsoft has no revoke endpoint) and overwrites the tokens with an unusable sealed value.
+72. **What counts as outreach:** sent mail since the chosen date to at most 5 To recipients, at a university-looking
+    domain (`.edu`, `.ac.xx`/`.edu.xx`, "uni/univ/university/college…" labels, or a domain the user lists), that
+    contains a scan keyword (or goes to a listed domain). Everything else in the thread is ignored and not stored.
+    Bodies are stored without quoted text and without the signature (the closing and name line are kept).
+73. **Reply reading is rules first, AI optional.** Deterministic patterns classify declined / meeting / positive /
+    on hold / replied and quote the matching sentence; bounces (mailer-daemon, DSN subjects), auto-replies
+    (`Auto-Submitted`, out-of-office subjects) and "not read" receipts are separated. If AI is available
+    (`mail_classify` feature), it may refine the latest human reply, but only with a quote that literally appears in
+    the reply; on any AI failure the rules result stands.
+74. **The import never changes a reply status by itself.** It records facts (sent emails, replies, bounces on the
+    timeline, each once, keyed by provider message id; `to_contact`/`drafting` → `contacted`), and turns reply
+    outcomes into suggestions the user confirms or dismisses (SPEC §G.4). A decided suggestion is keyed by
+    outcome + last inbound date so it is not asked again unless something new arrives. One notification per sync:
+    "N replies detected; review suggested statuses".
+75. **Matching contacts to professors:** exact email on a visible record first, then same name (trigram + name
+    rule) at the same registrable domain as the profile page; two different catalog candidates → no match (never
+    guess). Unmatched threads stay unlinked with "Link to professor" / "Add as professor"; no placeholder records.
+    University for unmatched recipients comes only from a catalog record at the same organisation; country only from
+    an unambiguous TLD (`.edu` → US, `.uk` → GB, ccTLDs).
+76. **Bounces:** confirming a bounce marks an address the user added as outdated; a catalog address is reported to
+    admins (`wrong_email`) instead of being changed. "Find current address" reads the professor's official page and
+    proposes only an address literally on it (other than the bounced one).
+77. **Admin visibility of imported mail follows an owner-only setting** (`app_settings.admin_mail_visibility`, like
+    key reveal). The disclosure shown before connecting states the current value; the callback refuses the
+    connection if the value changed during the OAuth round trip; a mailbox is admin-visible only if it was
+    connected while the setting was on (`admin_visible_at_connect`). Admin views list threads (no bodies) and are
+    audited. "Delete imported mail" removes threads and every timeline entry the import added.
+78. **Exports use `exceljs`:** Summary, one sheet per mailbox (Professor, University, Country, Email, Field,
+    Subject, Body, First sent, Follow-ups, Response, Status, Follow-up?, Next action), and Suggested Professors
+    (saved, never written to, not found in any mailbox; priority, recruiting quote, profile link). Cells that start
+    like a formula are prefixed with `'`. CSV is one file with a Mailbox column.
+79. **Follow-up advice:** HIGH = positive/meeting with no news for 14+ days; Maybe = strong or unknown fit, one
+    email 14+ days old (or two emails, the last 21+ days old); Wait = sent under 10–14 days ago or a recent reply;
+    No = declined, bounced, 3+ unanswered, silent for 90+ days (or 60+ after a reply), or a weak fit (grade C).
+

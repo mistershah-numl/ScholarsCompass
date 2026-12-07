@@ -7,13 +7,13 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phases 0–5 done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+- **Phases 0–5b done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
-  applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest).
-  See PLAN.md.
-- **Next: Phase 5b** (mailbox import) or **Phase 6** (contextual AI + coach). Credit pools are defined in SPEC §M
+  applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
+  Gmail/Outlook mailbox import). See PLAN.md.
+- **Next: Phase 6** (contextual AI + coach). Credit pools are defined in SPEC §M
   (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0007.
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0008.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -81,6 +81,10 @@ is committed.
   Search pipeline: `lib/discovery/professors.ts` (injectable deps). Scholarly clients: `lib/scholar`. Embeddings:
   `lib/embeddings` (zero-padded to 1536, compared per model). Never store an email that is not literally on a read
   page.
+- **Mailbox import:** `lib/mailbox` (`index.ts` data layer + linking/suggestions, `sync.ts` resumable
+  `advanceMailboxSync` with injectable `{api, classify, now}`, `providers.ts` Gmail/Graph clients, `oauth.ts` sealed
+  tokens, pure `parse.ts`/`classify.ts`, `export.ts` exceljs). Sync state lives on `mailbox_connections`, not
+  `research_runs`. Start with `requestSync` + `enqueueMailboxSync`. Reply outcomes are suggestions the user confirms.
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,

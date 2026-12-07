@@ -15,7 +15,8 @@ import { getSettings, readSettingsFresh, updateSettings } from "@/lib/settings";
 import { IdentityError, identitySchema, saveIdentity } from "@/lib/site/identity";
 import { TURNSTILE_CONTEXT } from "@/lib/turnstile";
 import { legalSchema } from "@/lib/legal";
-import { emailFormSchema, signInFormSchema } from "./schemas";
+import { MICROSOFT_SECRET_CONTEXT } from "@/lib/mailbox/oauth";
+import { emailFormSchema, mailboxImportFormSchema, signInFormSchema } from "./schemas";
 
 const PATH = "/dashboard/admin/site";
 
@@ -121,4 +122,33 @@ export async function saveLegalAction(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error.issues));
   await updateSettings({ legal: parsed.data }, auditActor(ctx), await getRequestMeta(), "settings.legal");
   return ok(undefined, "Privacy and terms saved.");
+}
+
+/**
+ * Mailbox import (BP §6A.3): the Microsoft Entra app for Outlook, and (owner only)
+ * whether administrators may view imported mail. Gmail reuses the Google client above.
+ */
+export async function saveMailboxImportAction(input: unknown): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const parsed = mailboxImportFormSchema.safeParse(input);
+  if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error.issues));
+  const v = parsed.data;
+  const current = await getSettings();
+  const microsoftClientSecret = v.clearMicrosoft
+    ? null
+    : v.microsoftClientSecret
+      ? seal(v.microsoftClientSecret, MICROSOFT_SECRET_CONTEXT)
+      : current.microsoftClientSecret;
+  const microsoftClientId = v.clearMicrosoft ? null : v.microsoftClientId || null;
+  if (microsoftClientId && !microsoftClientSecret) return fail("Enter the Microsoft client secret.", { microsoftClientSecret: "Required" });
+  if (!microsoftClientId && microsoftClientSecret && !v.clearMicrosoft) return fail("Enter the Microsoft client ID.", { microsoftClientId: "Required" });
+  // Only the owner decides whether admins can read users' imported mail (like key reveal, BP §5.3).
+  if (v.adminMailVisibility !== current.adminMailVisibility && ctx.user.role !== "owner") return fail("Only the site owner can change who can view imported mail.");
+  await updateSettings(
+    { microsoftClientId, microsoftClientSecret, microsoftTenant: v.microsoftTenant || "common", adminMailVisibility: v.adminMailVisibility },
+    auditActor(ctx),
+    await getRequestMeta(),
+    "settings.mailbox_import_update",
+  );
+  return ok(undefined, "Mailbox import settings saved.");
 }

@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { flag, formatDay, formatInstant } from "@/components/opportunities/bits";
 import { safeHost } from "@/components/professors/discover-panel";
 import { AddEmailForm, CopyButton, OutreachPanel, ProfDetailActions } from "@/components/professors/detail-actions";
+import { ThreadActions } from "@/components/professors/mailbox-thread";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
 import { embedderFor, getStoredEmbedding } from "@/lib/embeddings";
+import { listThreads } from "@/lib/mailbox";
+import { FOLLOW_UP_LEVEL_LABELS, MAIL_OUTCOME_LABELS } from "@/lib/mailbox/constants";
 import { LINK_STATUS_LABELS } from "@/lib/opportunities/constants";
 import { getProfessor, getProfessorHistory, relatedProfessors, suggestNoResponse, type Professor } from "@/lib/professors";
 import { PROF_SUGGESTABLE_FIELDS } from "@/lib/professors/admin";
@@ -47,6 +50,7 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
   const isOwnPrivate = prof.visibility === "private" && prof.createdBy === ctx.user.id;
   const verified = emails.filter((e) => e.state === "verified");
   const now = new Date();
+  const mailThreads = view === "outreach" ? await listThreads(ctx.user.id, { professorId: prof.id }) : [];
 
   return (
     <div className="grid gap-6">
@@ -268,6 +272,50 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
               suggestNoResponse={suggestNoResponse(outreach.status as OutreachStatus, events, now)}
             />
             <div className="grid content-start gap-6">
+              {mailThreads.length ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>From your mailbox</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-4 text-sm">
+                    {mailThreads.map(({ thread: t, label }) => (
+                      <div key={t.id} className="grid gap-1">
+                        <p className="font-medium">{t.subject || "(no subject)"}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {label} · {t.recipientEmail} · first sent {formatDay(t.firstSentAt)}
+                          {t.sentCount > 1 ? ` · ${t.sentCount - 1} follow-up${t.sentCount === 2 ? "" : "s"}` : ""}
+                        </p>
+                        <p>
+                          {MAIL_OUTCOME_LABELS[t.outcome]}
+                          {t.outcomeQuote ? <q className="ml-1 text-muted-foreground italic">{t.outcomeQuote}</q> : null}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Follow up: {FOLLOW_UP_LEVEL_LABELS[t.recommendation]}. {t.recommendationReason}
+                        </p>
+                        {t.suggestion === "pending" && t.suggestedStatus ? (
+                          <ThreadActions
+                            threadId={t.id}
+                            recipient={prof.fullName}
+                            suggestion={{ status: t.suggestedStatus as OutreachStatus }}
+                            linked={null}
+                            hideLinking
+                            canFindAddress={false}
+                          />
+                        ) : null}
+                        {t.outcome === "bounced" ? <ThreadActions threadId={t.id} recipient={prof.fullName} suggestion={null} linked={null} hideLinking canFindAddress /> : null}
+                        {t.correctedEmail ? (
+                          <p className="text-xs">
+                            Their page now lists <span className="font-medium">{t.correctedEmail.email}</span>.
+                          </p>
+                        ) : null}
+                      </div>
+                    ))}
+                    <Link href="/dashboard/professors/mailbox" className="text-xs underline underline-offset-4">
+                      All imported mail
+                    </Link>
+                  </CardContent>
+                </Card>
+              ) : null}
               <Card>
                 <CardHeader>
                   <CardTitle>Drafts</CardTitle>
@@ -334,19 +382,31 @@ function EventText({ kind, payload }: { kind: string; payload: Record<string, un
       </span>
     );
   }
+  const via = payload.source === "mailbox" ? " (from your mailbox)" : "";
   if (kind === "sent")
     return (
       <details>
         <summary className="cursor-pointer">
-          Email sent to {s(payload.to)}: <span className="font-medium">{s(payload.subject)}</span>
+          Email sent to {s(payload.to)}
+          {via}: <span className="font-medium">{s(payload.subject)}</span>
         </summary>
         <p className="mt-1 whitespace-pre-line text-muted-foreground">{s(payload.body)}</p>
+      </details>
+    );
+  if (kind === "reply" && s(payload.summary).length > 200)
+    return (
+      <details>
+        <summary className="cursor-pointer">
+          Reply ({OUTREACH_STATUS_LABELS[s(payload.outcome) as OutreachStatus] ?? s(payload.outcome)}){via}
+        </summary>
+        <p className="mt-1 whitespace-pre-line text-muted-foreground">{s(payload.summary)}</p>
       </details>
     );
   if (kind === "reply" || kind === "bounce")
     return (
       <span>
         {kind === "bounce" ? "Bounced" : `Reply (${OUTREACH_STATUS_LABELS[s(payload.outcome) as OutreachStatus] ?? s(payload.outcome)})`}
+        {via}
         {payload.summary ? `: ${s(payload.summary)}` : ""}
       </span>
     );

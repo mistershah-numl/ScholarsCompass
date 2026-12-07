@@ -300,6 +300,28 @@ test("Phase 5: a hand-added professor moves to Closed when declined, and stays t
   await expect(page.getByRole("heading", { name: "Professors" })).toBeVisible({ timeout: 60_000 });
 });
 
+test("Phase 5b: mailbox import explains itself before connecting and is empty until connected", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+
+  await page.goto("/dashboard/settings/mailboxes");
+  await expect(page.getByRole("heading", { name: "Connected mailboxes" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("What happens when you connect")).toBeVisible();
+  await expect(page.getByText(/Imported mail is private to you/)).toBeVisible();
+  await expect(page.getByText(/No mailbox is connected\. Nothing is imported/)).toBeVisible();
+  // No provider is configured on the test site, so there is no connect button.
+  await expect(page.getByText(/Gmail: not set up by the site administrator/)).toBeVisible();
+
+  // Connecting without accepting the disclosure is refused.
+  await page.goto("/api/mailbox/connect/gmail");
+  await expect(page).toHaveURL(/\/dashboard\/settings\/mailboxes\?error=/, { timeout: 60_000 });
+  await expect(page.getByRole("alert").filter({ hasText: /not set up|disclosure/ })).toBeVisible();
+
+  await page.goto("/dashboard/professors/mailbox");
+  await expect(page.getByText(/No mailbox is connected, so there is nothing to show/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("link", { name: "Connect Gmail or Outlook" })).toBeVisible();
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

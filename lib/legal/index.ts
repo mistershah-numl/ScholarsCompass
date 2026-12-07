@@ -48,6 +48,7 @@ ${settings.siteName} is run by ${operator}.${contact ? ` Contact: ${contact}.` :
 - **Your work:** opportunities and professors you save, statuses, notes, drafts, documents and CVs you upload or generate.
 - **API keys you add:** encrypted with AES-256-GCM. Only the last 4 characters are ever shown.
 - **Activity records:** an audit log of security-relevant actions (sign-ins, settings changes, administrator actions).
+- **Imported mail (only if you connect a mailbox):** read-only access tokens (encrypted), and from your sent mail only the emails to university addresses that match your scan keywords, with the replies in those threads: recipient, subject, body without signatures, dates and the detected outcome. ${settings.adminMailVisibility ? "On this site, administrators can view imported mail from mailboxes connected while this setting is on; each view is recorded." : "Administrators cannot view it."} You can disconnect and delete it in Settings, Mailboxes.
 - **Files** are stored in ${facts.storageConfigured ? "private object storage and are only reachable through short-lived links" : "object storage once it is configured (it isn't yet, so no files are stored)"}.
 
 ## AI processing
@@ -68,7 +69,7 @@ Administrators of this site can see your account, profile, saved items, AI usage
 
 ## Third parties
 - AI providers listed above, only when you use AI features.
-${facts.emailConfigured ? "- An email delivery provider, to send password resets and notifications.\n" : ""}${facts.googleSignIn ? "- Google, if you choose to sign in with Google.\n" : ""}${facts.turnstile ? "- Cloudflare Turnstile, to block automated sign-ups.\n" : ""}- Nothing is sold or used for advertising.
+${facts.emailConfigured ? "- An email delivery provider, to send password resets and notifications.\n" : ""}${facts.googleSignIn ? "- Google, if you choose to sign in with Google or connect Gmail.\n" : ""}${settings.microsoftClientId ? "- Microsoft, if you choose to connect an Outlook mailbox.\n" : ""}${facts.turnstile ? "- Cloudflare Turnstile, to block automated sign-ups.\n" : ""}- Nothing is sold or used for advertising.
 
 ## Your choices and rights
 - Edit your profile at any time.

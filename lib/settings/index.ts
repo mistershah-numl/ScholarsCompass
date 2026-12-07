@@ -7,7 +7,7 @@ import { changedFields, recordAudit, type AuditActor } from "@/lib/audit";
 export type AppSettings = typeof appSettings.$inferSelect;
 export type SettingsPatch = Partial<Omit<AppSettings, "id" | "version" | "updatedAt" | "updatedBy">>;
 
-const SEALED_FIELDS = new Set(["turnstileSecret", "googleClientSecret", "email"]);
+const SEALED_FIELDS = new Set(["turnstileSecret", "googleClientSecret", "microsoftClientSecret", "email"]);
 
 async function loadSettings(): Promise<AppSettings> {
   const rows = await db.select().from(appSettings).where(eq(appSettings.id, 1)).limit(1);

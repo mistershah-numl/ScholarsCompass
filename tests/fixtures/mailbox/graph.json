@@ -1,0 +1,95 @@
+{
+ "account": "alex.student@example.onmicrosoft.com",
+ "sent": {
+  "value": [
+   {
+    "id": "g1",
+    "conversationId": "conv-ruiz"
+   }
+  ]
+ },
+ "conversation": {
+  "value": [
+   {
+    "id": "g1",
+    "conversationId": "conv-ruiz",
+    "subject": "Prospective MSc student",
+    "from": {
+     "emailAddress": {
+      "name": "Alex Student",
+      "address": "alex.student@example.onmicrosoft.com"
+     }
+    },
+    "toRecipients": [
+     {
+      "emailAddress": {
+       "name": "Ana Ruiz",
+       "address": "ana.ruiz@univ-lacroix.fr"
+      }
+     }
+    ],
+    "ccRecipients": [],
+    "sentDateTime": "2026-03-10T09:00:00Z",
+    "receivedDateTime": "2026-03-10T09:00:00Z",
+    "body": {
+     "contentType": "text",
+     "content": "Dear Professor Ruiz,\r\n\r\nI am interested in an MSc in your group.\r\n\r\nSincerely,\r\nAlex Student\r\nPhone +1 555 0100"
+    },
+    "internetMessageHeaders": null,
+    "isDraft": false
+   },
+   {
+    "id": "g2",
+    "conversationId": "conv-ruiz",
+    "subject": "RE: Prospective MSc student",
+    "from": {
+     "emailAddress": {
+      "name": "Ana Ruiz",
+      "address": "ana.ruiz@univ-lacroix.fr"
+     }
+    },
+    "toRecipients": [
+     {
+      "emailAddress": {
+       "name": "Alex Student",
+       "address": "alex.student@example.onmicrosoft.com"
+      }
+     }
+    ],
+    "ccRecipients": [],
+    "sentDateTime": "2026-03-12T16:00:00Z",
+    "receivedDateTime": "2026-03-12T16:00:05Z",
+    "body": {
+     "contentType": "html",
+     "content": "<div>Dear Alex,</div><div>My funding is still pending. I will get back to you after the grant decision in May.</div><div>Ana</div><hr><div>From: Alex Student<br>Sent: 10 March</div>"
+    },
+    "internetMessageHeaders": null,
+    "isDraft": false
+   },
+   {
+    "id": "g3",
+    "conversationId": "conv-ruiz",
+    "subject": "RE: Prospective MSc student",
+    "from": {
+     "emailAddress": {
+      "name": "Alex Student",
+      "address": "alex.student@example.onmicrosoft.com"
+     }
+    },
+    "toRecipients": [
+     {
+      "emailAddress": {
+       "address": "ana.ruiz@univ-lacroix.fr"
+      }
+     }
+    ],
+    "sentDateTime": null,
+    "body": {
+     "contentType": "text",
+     "content": "draft"
+    },
+    "isDraft": true
+   }
+  ]
+ }
+}

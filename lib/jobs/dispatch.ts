@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { EVENTS, inngest, jobsEnabled } from "./client";
+import { driveSyncInline } from "@/lib/mailbox/sync";
 import { driveRunInline } from "./runs";
 
 /**
@@ -19,5 +20,19 @@ export async function enqueueRun(runId: string): Promise<"job" | "inline"> {
     }
   }
   after(() => driveRunInline(runId));
+  return "inline";
+}
+
+/** Start a mailbox sync the same way (the connection must already be queued by requestSync). */
+export async function enqueueMailboxSync(connectionId: string): Promise<"job" | "inline"> {
+  if (jobsEnabled()) {
+    try {
+      await inngest.send({ name: EVENTS.mailboxSync, data: { connectionId } });
+      return "job";
+    } catch (error) {
+      logger.warn({ err: error, connectionId }, "inngest send failed; syncing in-process");
+    }
+  }
+  after(() => driveSyncInline(connectionId));
   return "inline";
 }

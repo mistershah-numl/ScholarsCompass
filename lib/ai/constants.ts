@@ -28,6 +28,7 @@ export const AI_FEATURES = [
   "sop",
   "ocr",
   "embedding",
+  "mail_classify",
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
@@ -67,6 +68,7 @@ export const AI_FEATURE_LABELS: Record<AiFeature, string> = {
   sop: "Statements of purpose",
   ocr: "Document OCR",
   embedding: "Semantic matching (embeddings)",
+  mail_classify: "Mailbox reply classification",
 };
 
 export const KEY_POLICY_LABELS: Record<KeyPolicy, { title: string; description: string }> = {

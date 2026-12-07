@@ -546,7 +546,7 @@ export async function addEmailWithSource(userId: string, professorId: string, em
 
 // --- Outreach tracking -----------------------------------------------------------------------------------------
 
-async function followUpDays(userId: string): Promise<number> {
+export async function followUpDays(userId: string): Promise<number> {
   const days = (await getProfile(userId)).preferences.followUpDays;
   return typeof days === "number" && days >= 1 && days <= 120 ? days : FOLLOW_UP_DAYS_DEFAULT;
 }

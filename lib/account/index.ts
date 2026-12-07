@@ -7,6 +7,8 @@ import {
   apiKeys,
   auditEvents,
   emailChangeTokens,
+  mailboxConnections,
+  mailboxThreads,
   notifications,
   oauthAccounts,
   profiles,
@@ -79,11 +81,18 @@ export async function exportUserData(userId: string) {
       .limit(5000),
     db.select({ enabledAt: userTotp.enabledAt }).from(userTotp).where(eq(userTotp.userId, userId)),
   ]);
+  const [mailboxes, mailThreads] = await Promise.all([
+    db
+      .select({ id: mailboxConnections.id, provider: mailboxConnections.provider, label: mailboxConnections.label, accountEmail: mailboxConnections.accountEmail, status: mailboxConnections.status, settings: mailboxConnections.settings, lastSyncedAt: mailboxConnections.lastSyncedAt, createdAt: mailboxConnections.createdAt })
+      .from(mailboxConnections)
+      .where(eq(mailboxConnections.userId, userId)),
+    db.select().from(mailboxThreads).where(eq(mailboxThreads.userId, userId)),
+  ]);
   return {
     format: "scholar-compass-export",
     version: 1,
     exportedAt: new Date().toISOString(),
-    note: "API key values, passwords and two-factor secrets are never exported.",
+    note: "API key values, mailbox tokens, passwords and two-factor secrets are never exported.",
     account: { ...user, twoFactorEnabled: Boolean(totp[0]?.enabledAt), signInProviders: oauth },
     profile: profile[0] ?? null,
     apiKeys: keys,
@@ -91,6 +100,7 @@ export async function exportUserData(userId: string) {
     notifications: notes,
     sessions: userSessions,
     activity: audit,
+    mailboxes: mailboxes.map((m) => ({ ...m, threads: mailThreads.filter((t) => t.connectionId === m.id) })),
   };
 }
 

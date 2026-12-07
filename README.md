@@ -115,6 +115,19 @@ and `FETCH_WORKER_SECRET`. Without it those pages are skipped and listed in the 
 Email (for password resets), Google sign-in and Cloudflare Turnstile are optional. Set them up in
 **Admin → Site settings**.
 
+**Mailbox import (optional).** Users can import the outreach they already sent from Gmail or Outlook (read-only).
+
+- *Gmail* reuses the Google sign-in client. In Google Cloud Console, enable the **Gmail API**, add the
+  `https://www.googleapis.com/auth/gmail.readonly` scope to the OAuth consent screen, and add the redirect URI
+  `https://<your domain>/api/mailbox/callback/gmail`. While the consent screen is in "Testing", add each user as a
+  test user; `gmail.readonly` is a restricted scope, so a public app needs Google's verification.
+- *Outlook / Microsoft 365*: register an app in Microsoft Entra ID (platform **Web**, redirect URI
+  `https://<your domain>/api/mailbox/callback/outlook`), add the delegated permissions `Mail.Read`, `User.Read` and
+  `offline_access`, create a client secret, and enter the client ID, secret and tenant (`common` for any account)
+  in **Admin → Site settings → Mailbox import**.
+- Imported mail is private to each user unless the owner turns on administrator visibility there; users see the
+  current setting before they connect. Turn the whole feature on or off under **Admin → Access**.
+
 ---
 
 ## Path B: Self-host with Docker Compose

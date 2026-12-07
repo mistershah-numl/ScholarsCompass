@@ -6,6 +6,7 @@ export type AccessMode = (typeof ACCESS_MODES)[number];
 export const FEATURE_FLAGS = [
   "discovery",
   "professor_finding",
+  "mailbox_import",
   "coach",
   "contextual_chat",
   "cv_tailoring",

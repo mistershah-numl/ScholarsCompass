@@ -25,3 +25,15 @@ export const signInFormSchema = z.object({
   turnstileSecret: optionalSecret,
   clearTurnstile: z.boolean(),
 });
+
+export const mailboxImportFormSchema = z.object({
+  microsoftClientId: z.string().trim().max(300),
+  microsoftClientSecret: optionalSecret,
+  microsoftTenant: z
+    .string()
+    .trim()
+    .max(100)
+    .regex(/^[A-Za-z0-9.-]*$/, "Use common, organizations, consumers, a tenant ID or a domain"),
+  clearMicrosoft: z.boolean(),
+  adminMailVisibility: z.boolean(),
+});

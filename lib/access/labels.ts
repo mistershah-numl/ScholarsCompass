@@ -22,6 +22,7 @@ export const ACCESS_MODE_LABELS: Record<AccessMode, { title: string; description
 export const FEATURE_LABELS: Record<FeatureFlag, string> = {
   discovery: "Opportunity discovery",
   professor_finding: "Professor finding",
+  mailbox_import: "Mailbox import (Gmail, Outlook)",
   coach: "AI Coach",
   contextual_chat: "Contextual chat",
   cv_tailoring: "CV tailoring",

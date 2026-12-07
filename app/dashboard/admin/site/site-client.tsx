@@ -11,8 +11,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { legalSchema, type LegalSettings } from "@/lib/legal";
-import { saveEmailSettingsAction, saveLegalAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
-import { emailFormSchema, signInFormSchema } from "./schemas";
+import { saveEmailSettingsAction, saveLegalAction, saveMailboxImportAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
+import { emailFormSchema, mailboxImportFormSchema, signInFormSchema } from "./schemas";
 
 export function SiteIdentityForm(props: {
   defaults: { siteName: string; supportEmail: string; defaultCurrency: string };
@@ -202,6 +202,80 @@ export function LegalForm({ defaults }: { defaults: LegalSettings }) {
       </Field>
       <div>
         <SubmitButton pending={pending}>Save privacy and terms</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function MailboxImportForm({
+  defaults,
+}: {
+  defaults: { microsoftClientId: string; hasMicrosoftSecret: boolean; microsoftTenant: string; adminMailVisibility: boolean; isOwner: boolean; googleConfigured: boolean; gmailCallback: string; outlookCallback: string };
+}) {
+  const { form, onSubmit, serverError, message, pending } = useActionForm({
+    schema: mailboxImportFormSchema,
+    action: saveMailboxImportAction,
+    defaultValues: {
+      microsoftClientId: defaults.microsoftClientId,
+      microsoftClientSecret: "",
+      microsoftTenant: defaults.microsoftTenant,
+      clearMicrosoft: false,
+      adminMailVisibility: defaults.adminMailVisibility,
+    },
+  });
+  const e = form.formState.errors;
+  return (
+    <form onSubmit={onSubmit} className="grid max-w-lg gap-6" noValidate>
+      <FormAlert error={serverError} message={message} />
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">Gmail</legend>
+        <p className="text-sm text-muted-foreground">
+          {defaults.googleConfigured ? "Uses the Google client above." : "Set up Google sign-in above first; Gmail import uses the same client."} In Google Cloud Console, enable the Gmail API, add the{" "}
+          <code>gmail.readonly</code> scope to the consent screen, and add this redirect URI: <code className="break-all">{defaults.gmailCallback}</code>
+        </p>
+      </fieldset>
+      <fieldset className="grid gap-3">
+        <legend className="mb-1 text-sm font-medium">Outlook / Microsoft 365</legend>
+        <p className="text-sm text-muted-foreground">
+          Register an app in Microsoft Entra ID (Web platform) with delegated permissions <code>Mail.Read</code>, <code>User.Read</code> and <code>offline_access</code>, and this redirect URI:{" "}
+          <code className="break-all">{defaults.outlookCallback}</code>
+        </p>
+        <Field id="microsoftClientId" label="Application (client) ID" error={e.microsoftClientId?.message}>
+          <Input autoComplete="off" {...fieldAria("microsoftClientId", e.microsoftClientId?.message)} {...form.register("microsoftClientId")} />
+        </Field>
+        <Field
+          id="microsoftClientSecret"
+          label="Client secret"
+          error={e.microsoftClientSecret?.message}
+          description={defaults.hasMicrosoftSecret ? "Leave blank to keep the saved secret." : undefined}
+        >
+          <Input type="password" autoComplete="off" {...fieldAria("microsoftClientSecret", e.microsoftClientSecret?.message, defaults.hasMicrosoftSecret)} {...form.register("microsoftClientSecret")} />
+        </Field>
+        <Field id="microsoftTenant" label="Tenant" error={e.microsoftTenant?.message} description="common (any account), organizations, consumers, or your tenant ID.">
+          <Input autoComplete="off" {...fieldAria("microsoftTenant", e.microsoftTenant?.message, true)} {...form.register("microsoftTenant")} />
+        </Field>
+        {defaults.microsoftClientId ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="accent-[var(--primary)]" {...form.register("clearMicrosoft")} />
+            Turn off Outlook import and delete its credentials
+          </label>
+        ) : null}
+      </fieldset>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">Privacy</legend>
+        {defaults.isOwner ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1 accent-[var(--primary)]" {...form.register("adminMailVisibility")} />
+            <span>Administrators can view users&apos; imported mail. Users are told before they connect, and it applies only to mailboxes connected while this is on.</span>
+          </label>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Imported mail is {defaults.adminMailVisibility ? "visible to administrators (for mailboxes connected while this was on)" : "private to each user"}. Only the owner can change this.
+          </p>
+        )}
+      </fieldset>
+      <div>
+        <SubmitButton pending={pending}>Save mailbox import</SubmitButton>
       </div>
     </form>
   );
