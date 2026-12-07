@@ -1,4 +1,5 @@
 import { refundByRef } from "@/lib/credits";
+import { defaultCv } from "@/lib/documents";
 import { findMailboxContact, mailboxContacts } from "@/lib/mailbox";
 import "server-only";
 import { and, eq } from "drizzle-orm";
@@ -587,7 +588,7 @@ export async function advanceProfessorRun(runId: string, injected?: ProfDiscover
     let vectors: number[][] | null = null;
     let model: string | null = null;
     if (deps.embed && state.verified.length) {
-      const pv = await ensureEmbedding(deps.embed, "profile", userId, profileText(profile));
+      const pv = await ensureEmbedding(deps.embed, "profile", userId, profileText(profile, (await defaultCv(userId))?.text));
       const out = pv ? await deps.embed(state.verified.map((r) => professorText({ fullName: r.name, researchAreas: r.researchAreas, researchSummary: r.summary, workTitles: r.works.map((w) => w.title) }))) : null;
       if (pv && out && out.vectors.length === state.verified.length) {
         profileVec = pv.vector;

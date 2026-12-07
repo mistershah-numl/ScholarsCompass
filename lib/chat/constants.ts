@@ -38,7 +38,7 @@ export type ProposalKind = "update_tracking" | "create_reminder" | "open_compose
 export type ProposalStatus = "pending" | "applied" | "dismissed";
 export type Proposal = { id: string; kind: ProposalKind; summary: string; input: Record<string, unknown>; status: ProposalStatus; error?: string };
 export type ToolNote = { name: string; label: string; ok: boolean };
-export type MessageParts = { tools?: ToolNote[]; proposals?: Proposal[]; citations?: { title: string; url: string }[] };
+export type MessageParts = { tools?: ToolNote[]; proposals?: Proposal[]; citations?: { title: string; url: string }[]; attachments?: { id: string; name: string }[] };
 
 export const TOOL_LABELS: Record<string, string> = {
   read_profile: "Read your profile",
@@ -51,8 +51,11 @@ export const TOOL_LABELS: Record<string, string> = {
   link_items: "Proposed a link",
   web_lookup: "Looked it up on the web",
   read_document_excerpt: "Read a document",
+  list_my_documents: "Looked at your documents",
 };
 
 /** How many earlier messages are sent to the model; older ones are left out (DECISIONS). */
 export const CHAT_HISTORY_LIMIT = 24;
 export const CHAT_MESSAGE_MAX = 8000;
+/** Documents attached with the paperclip, per message. */
+export const CHAT_MAX_ATTACHMENTS = 3;

@@ -58,6 +58,8 @@ export const appSettings = pgTable(
     ai: jsonb("ai").$type<Record<string, unknown>>().notNull().default({}),
     /** Credit costs and plan rules (SPEC §M), parsed by `parseCreditSettings`. */
     credits: jsonb("credits").$type<Record<string, unknown>>().notNull().default({}),
+    /** Upload limits (SPEC §J.1), parsed by `parseDocumentSettings`. */
+    documents: jsonb("documents").$type<Record<string, unknown>>().notNull().default({}),
     /** Privacy/terms page inputs (BP §9). Parsed by lib/legal. */
     legal: jsonb("legal").$type<Record<string, unknown>>().notNull().default({}),
 

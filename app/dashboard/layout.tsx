@@ -36,6 +36,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         { href: "/dashboard/applications", label: "Applications", icon: "applications" },
         { href: "/dashboard/deadlines", label: "Deadlines", icon: "deadlines" },
         { href: "/dashboard/coach", label: "Coach", icon: "coach" },
+        { href: "/dashboard/documents", label: "Documents", icon: "documents" },
         { href: "/dashboard/profile", label: "Profile", icon: "profile" },
       ],
     },

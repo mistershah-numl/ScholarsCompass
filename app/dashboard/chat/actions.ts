@@ -7,6 +7,7 @@ import { ChatError, createThread, decideProposal, deleteThread, listChatThreads,
 import { CHAT_SCOPES, COACH_MODES, type ChatScope, type CoachMode } from "@/lib/chat/constants";
 import { contextMarkdown, type ContextSection } from "@/lib/chat/context";
 import { chatContext } from "@/lib/chat/tools";
+import { attachableDocuments } from "@/lib/documents";
 import { fail, ok, type ActionResult } from "@/lib/forms/result";
 
 const uuid = z.string().uuid();
@@ -109,4 +110,10 @@ export async function copyContextAction(scope: ChatScope, entityId: string | nul
   const c = await chatContext(ctx.user.id, scope, entityId);
   if (!c) return fail("This item is not available.");
   return ok({ title: c.title, sections: c.sections, full: contextMarkdown(c) });
+}
+
+/** Documents the paperclip can attach (the user's own, with text). */
+export async function attachableDocumentsAction(): Promise<ActionResult<{ id: string; name: string; category: string }[]>> {
+  const ctx = await requireUser();
+  return ok(await attachableDocuments(ctx.user.id));
 }

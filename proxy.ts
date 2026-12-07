@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp, generateNonce } from "@/lib/security/csp";
+import { buildCsp, generateNonce, storageOrigins } from "@/lib/security/csp";
 import { readSettingsFresh } from "@/lib/settings";
 
 /**
@@ -46,7 +46,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const nonce = generateNonce();
-  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === "development" });
+  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === "development", fileOrigins: storageOrigins(process.env) });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

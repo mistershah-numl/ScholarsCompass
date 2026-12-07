@@ -1,5 +1,6 @@
 import "server-only";
 import { logger } from "@/lib/logger";
+import { processDocument, sweepStaleDocuments } from "@/lib/documents/process";
 import { advanceMailboxSync, connectionsDueForSync, requestSync, sweepStaleSyncs } from "@/lib/mailbox/sync";
 import { recheckSavedOpportunities } from "@/lib/opportunities/link-check";
 import { reverifySavedProfessors } from "@/lib/professors/recheck";
@@ -62,6 +63,7 @@ export const staleRunSweeper = inngest.createFunction(
   { id: "stale-run-sweeper", triggers: [{ cron: "TZ=UTC */15 * * * *" }] },
   async ({ step }) => {
     await step.run("sweep", () => sweepStaleRuns());
+    await step.run("sweep-documents", () => sweepStaleDocuments());
   },
 );
 
@@ -97,4 +99,13 @@ export const dailyMailboxSync = inngest.createFunction(
   },
 );
 
-export const functions = [researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];
+/** SPEC §J.2: one document's extraction and OCR. */
+export const documentProcess = inngest.createFunction(
+  { id: "document-process", triggers: [{ event: EVENTS.documentProcess }], retries: 1, concurrency: { limit: 5 } },
+  async ({ event, step }) => {
+    const data = event.data as { documentId?: string; forceOcr?: boolean };
+    await step.run("process", () => processDocument(String(data.documentId ?? ""), { forceOcr: Boolean(data.forceOcr) }));
+  },
+);
+
+export const functions = [documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];

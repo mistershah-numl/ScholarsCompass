@@ -141,8 +141,16 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Admin: credit costs, user credit adjustment + ledger, chat feedback | `app/dashboard/admin/credits`, `admin/users/[id]`, `admin/ai/usage` |
 | ☑ Tests: credits units; integration (platform-only charging, BYOK exemption, concurrency, refunds, tool proposals, Apply ownership) | `lib/credits/credits.test.ts`, `tests/integration/chat-credits.test.ts` |
 
-## Phase 7 — Documents & OCR ☐ (SPEC)
-S3 storage service (signed URLs ≤ 5 min, `/{userId}/...` keys, magic-byte checks), parsing (unpdf, mammoth, tex), LLM OCR + Force OCR, library UI, custom "Other" labels. Fixture extraction tests.
+## Phase 7 — Documents & OCR ☑ (DB/E2E verification pending)
+| Item | Where |
+|---|---|
+| ☑ Schema: documents, file versions, text versions, custom labels (migration 0010); upload limits in settings | `lib/db/schema/documents.ts` |
+| ☑ Upload route (magic bytes, size, quota, per-file progress), replace file, signed view/download (5 min), CSP for the bucket origin | `app/api/documents/*`, `lib/documents`, `lib/security/csp.ts` |
+| ☑ Extraction (unpdf, mammoth, text), scan detection, OCR via multimodal model with per-page credits, Force OCR, Retry, stale sweep | `lib/documents/extract.ts`, `process.ts`, `lib/jobs/*` |
+| ☑ Library (upload, filters, search in text, sort, usage) and detail (preview, editable text with versions, metadata, versions, usage, default CV, delete) | `app/dashboard/documents/*`, `components/documents/*` |
+| ☑ Chat paperclip, `read_document_excerpt`, Coach document list, default CV in the profile embedding | `lib/chat/*`, `lib/embeddings` |
+| ☑ Admin document limits; data export lists documents | `app/dashboard/admin/site`, `lib/account` |
+| ☑ Tests: detection and extraction from PDF/DOCX/scan fixtures, CSP origins; E2E empty state | `lib/documents/documents.test.ts`, `tests/fixtures/documents` |
 
 ## Phase 8 — Projects & CV system ☐ (SPEC)
 50/50 workspace, bidirectional linking, tailoring, immutable versions, compile via worker, repair loop, preview/rename/download, email drafts, notes. Problematic-LaTeX fixture suite.

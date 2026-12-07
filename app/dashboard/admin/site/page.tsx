@@ -4,7 +4,8 @@ import { getPublicOrigin } from "@/lib/request";
 import { isStorageConfigured } from "@/lib/storage";
 import Link from "next/link";
 import { parseLegal } from "@/lib/legal";
-import { EmailSettingsForm, LegalForm, MailboxImportForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
+import { parseDocumentSettings } from "@/lib/documents/settings";
+import { DocumentSettingsForm, EmailSettingsForm, LegalForm, MailboxImportForm, SignInOptionsForm, SiteIdentityForm } from "./site-client";
 
 export const metadata = { title: "Site settings · Admin" };
 
@@ -68,6 +69,17 @@ export default async function SiteSettingsPage() {
               callbackUrl: `${origin}/api/auth/google/callback`,
             }}
           />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Documents</h2>
+          </CardTitle>
+          <CardDescription>Upload limits for the documents library.{isStorageConfigured() ? "" : " File storage is not configured, so uploads are off."}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DocumentSettingsForm defaults={parseDocumentSettings(s.documents)} />
         </CardContent>
       </Card>
       <Card>

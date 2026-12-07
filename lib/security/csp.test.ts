@@ -21,3 +21,16 @@ describe("csp", () => {
     expect(generateNonce()).not.toBe(a);
   });
 });
+
+describe("storageOrigins", () => {
+  it("allows only the configured bucket origin", async () => {
+    const { storageOrigins, buildCsp } = await import("./csp");
+    expect(storageOrigins({})).toEqual([]);
+    expect(storageOrigins({ S3_BUCKET: "docs", S3_ENDPOINT: "https://acct.r2.cloudflarestorage.com", S3_FORCE_PATH_STYLE: "true" })).toEqual(["https://acct.r2.cloudflarestorage.com"]);
+    expect(storageOrigins({ S3_BUCKET: "docs", S3_ENDPOINT: "https://acct.r2.cloudflarestorage.com" })).toEqual(["https://docs.acct.r2.cloudflarestorage.com"]);
+    expect(storageOrigins({ S3_BUCKET: "docs", S3_REGION: "eu-west-1" })).toEqual(["https://docs.s3.eu-west-1.amazonaws.com"]);
+    const csp = buildCsp("n", { fileOrigins: ["https://docs.example"] });
+    expect(csp).toContain("frame-src 'self' https://challenges.cloudflare.com https://docs.example");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+});

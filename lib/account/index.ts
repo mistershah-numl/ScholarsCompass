@@ -6,6 +6,7 @@ import {
   aiUsage,
   apiKeys,
   auditEvents,
+  documents,
   emailChangeTokens,
   mailboxConnections,
   mailboxThreads,
@@ -81,6 +82,10 @@ export async function exportUserData(userId: string) {
       .limit(5000),
     db.select({ enabledAt: userTotp.enabledAt }).from(userTotp).where(eq(userTotp.userId, userId)),
   ]);
+  const docs = await db
+    .select({ name: documents.name, category: documents.category, customLabel: documents.customLabel, notes: documents.notes, mimeType: documents.mimeType, sizeBytes: documents.sizeBytes, pages: documents.pages, isDefaultCv: documents.isDefaultCv, text: documents.text, createdAt: documents.createdAt })
+    .from(documents)
+    .where(eq(documents.userId, userId));
   const [mailboxes, mailThreads] = await Promise.all([
     db
       .select({ id: mailboxConnections.id, provider: mailboxConnections.provider, label: mailboxConnections.label, accountEmail: mailboxConnections.accountEmail, status: mailboxConnections.status, settings: mailboxConnections.settings, lastSyncedAt: mailboxConnections.lastSyncedAt, createdAt: mailboxConnections.createdAt })
@@ -100,6 +105,7 @@ export async function exportUserData(userId: string) {
     notifications: notes,
     sessions: userSessions,
     activity: audit,
+    documents: { note: "File contents are not in this export; download them from Documents.", items: docs },
     mailboxes: mailboxes.map((m) => ({ ...m, threads: mailThreads.filter((t) => t.connectionId === m.id) })),
   };
 }

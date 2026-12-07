@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { profileLite } from "@/lib/discovery/opportunities";
 import { latestProfessorRun, type ProfResult, type ProfRunReport } from "@/lib/discovery/professors";
 import { embedderFor, ensureEmbedding, profileText } from "@/lib/embeddings";
+import { defaultCv } from "@/lib/documents";
 import { logger } from "@/lib/logger";
 import { pendingSuggestionCount } from "@/lib/mailbox";
 import { listProfessors, outreachCounts, type ProfessorFilters, type ProfessorSort } from "@/lib/professors";
@@ -141,7 +142,7 @@ async function userSemantic(userId: string, profile: Awaited<ReturnType<typeof g
   try {
     const embed = await embedderFor(userId);
     if (!embed) return null;
-    return await ensureEmbedding(embed, "profile", userId, profileText(profile));
+    return await ensureEmbedding(embed, "profile", userId, profileText(profile, (await defaultCv(userId))?.text));
   } catch (error) {
     logger.warn({ err: error }, "profile embedding failed; using keyword match");
     return null;

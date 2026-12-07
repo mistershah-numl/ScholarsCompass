@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { logger } from "@/lib/logger";
 import { EVENTS, inngest, jobsEnabled } from "./client";
+import { processDocument } from "@/lib/documents/process";
 import { driveSyncInline } from "@/lib/mailbox/sync";
 import { driveRunInline } from "./runs";
 
@@ -34,5 +35,19 @@ export async function enqueueMailboxSync(connectionId: string): Promise<"job" | 
     }
   }
   after(() => driveSyncInline(connectionId));
+  return "inline";
+}
+
+/** Process an uploaded document (extraction, OCR) in the background. */
+export async function enqueueDocument(documentId: string, options: { forceOcr?: boolean } = {}): Promise<"job" | "inline"> {
+  if (jobsEnabled()) {
+    try {
+      await inngest.send({ name: EVENTS.documentProcess, data: { documentId, forceOcr: Boolean(options.forceOcr) } });
+      return "job";
+    } catch (error) {
+      logger.warn({ err: error, documentId }, "inngest send failed; processing in-process");
+    }
+  }
+  after(() => processDocument(documentId, options));
   return "inline";
 }

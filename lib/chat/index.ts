@@ -9,7 +9,8 @@ import { chatMessages, chatThreads, savedOpportunities } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import { getOpportunity, saveOpportunity, updateTracking } from "@/lib/opportunities";
 import { addOutreachNote, getProfessor, saveProfessor } from "@/lib/professors";
-import { CHAT_HISTORY_LIMIT, CHAT_MESSAGE_MAX, COACH_MODES, COACH_MODE_LABELS, TOOL_LABELS, type ChatScope, type CoachMode, type MessageParts, type Proposal, type ToolNote } from "./constants";
+import { documentsByIds } from "@/lib/documents";
+import { CHAT_HISTORY_LIMIT, CHAT_MAX_ATTACHMENTS, CHAT_MESSAGE_MAX, COACH_MODES, COACH_MODE_LABELS, TOOL_LABELS, type ChatScope, type CoachMode, type MessageParts, type Proposal, type ToolNote } from "./constants";
 import { contextMarkdown } from "./context";
 import { applyProposal, chatContext, chatTools, ToolError } from "./tools";
 
@@ -117,7 +118,7 @@ export type TurnEvent =
 export async function runTurn(
   userId: string,
   threadId: string,
-  input: { text?: string; regenerate?: boolean; webLookup?: boolean },
+  input: { text?: string; regenerate?: boolean; webLookup?: boolean; documentIds?: string[] },
   signal: AbortSignal,
   emit: (e: TurnEvent) => void | Promise<void>,
 ): Promise<void> {
@@ -134,7 +135,11 @@ export async function runTurn(
   } else {
     const text = (input.text ?? "").trim().slice(0, CHAT_MESSAGE_MAX);
     if (!text) throw new ChatError("Write a message first.");
-    const [m] = await db.insert(chatMessages).values({ threadId, role: "user", content: text }).returning();
+    const attached = (await documentsByIds(userId, (input.documentIds ?? []).slice(0, CHAT_MAX_ATTACHMENTS))).filter((d) => d.text);
+    const [m] = await db
+      .insert(chatMessages)
+      .values({ threadId, role: "user", content: text, parts: attached.length ? { attachments: attached.map((d) => ({ id: d.id, name: d.name })) } : {} })
+      .returning();
     history.push(m);
     await emit({ type: "user", message: m });
     if (thread.title === "New chat" || (thread.scope === "coach" && history.filter((h) => h.role === "user").length === 1)) {
@@ -155,6 +160,13 @@ export async function runTurn(
   }
 
   const context = await chatContext(userId, thread.scope, thread.entityId);
+  // Documents attached to the last user message (paperclip), as untrusted excerpts.
+  const lastUser = [...history].reverse().find((h) => h.role === "user");
+  const docs = await documentsByIds(userId, (lastUser?.parts.attachments ?? []).map((a) => a.id));
+  const docContext = docs
+    .filter((d) => d.text)
+    .map((d) => `## Attached document: ${d.name}\n${(d.text ?? "").slice(0, 6000)}`)
+    .join("\n\n");
   const proposals: Proposal[] = [];
   const tools: ToolNote[] = [];
   const citations: { title: string; url: string }[] = [];
@@ -175,7 +187,7 @@ export async function runTurn(
   try {
     const r = await client.streamChat(
       {
-        system: systemPrompt(thread.scope, thread.mode, context ? contextMarkdown(context) : ""),
+        system: systemPrompt(thread.scope, thread.mode, [context ? contextMarkdown(context) : "", docContext].filter(Boolean).join("\n\n")),
         messages: [...messages],
         tools: chatTools({ userId, scope: thread.scope, entityId: thread.entityId, proposals, citations, webLookup: Boolean(input.webLookup) }),
         abortSignal: signal,

@@ -83,9 +83,10 @@ export async function deletePrefix(prefix: string): Promise<number> {
   return deleted;
 }
 
-export async function signedGetUrl(key: string, seconds = MAX_SIGNED_URL_SECONDS): Promise<string> {
+export async function signedGetUrl(key: string, seconds = MAX_SIGNED_URL_SECONDS, downloadName?: string): Promise<string> {
   const { client, bucket } = s3();
-  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+  const disposition = downloadName ? `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}` : undefined;
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }), {
     expiresIn: Math.min(seconds, MAX_SIGNED_URL_SECONDS),
   });
 }

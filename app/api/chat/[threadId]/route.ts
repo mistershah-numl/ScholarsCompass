@@ -6,7 +6,7 @@ import { CHAT_MESSAGE_MAX } from "@/lib/chat/constants";
 import { logger } from "@/lib/logger";
 import { LIMITS, rateLimit, retryMessage } from "@/lib/rate-limit";
 
-const bodySchema = z.object({ text: z.string().max(CHAT_MESSAGE_MAX).optional(), regenerate: z.boolean().optional(), webLookup: z.boolean().optional() });
+const bodySchema = z.object({ text: z.string().max(CHAT_MESSAGE_MAX).optional(), regenerate: z.boolean().optional(), webLookup: z.boolean().optional(), documentIds: z.array(z.string().uuid()).max(3).optional() });
 
 /**
  * One chat turn, streamed as newline-delimited JSON events (SPEC §H.4). Closing the

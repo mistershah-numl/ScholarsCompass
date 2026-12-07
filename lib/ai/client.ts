@@ -60,6 +60,8 @@ export interface ResolvedAIClient {
   generateText(input: TextInput): Promise<TextResult>;
   generateObject<S extends z.ZodType>(schema: S, input: TextInput): Promise<{ object: z.infer<S>; requestId: string }>;
   embed(values: string[]): Promise<{ embeddings: number[][]; requestId: string }>;
+  /** One text answer about a file (OCR, SPEC §J.2): the file goes to a multimodal model as an attachment. */
+  generateTextFromFile(input: { system?: string; prompt: string; file: { data: Uint8Array; mediaType: string } }): Promise<TextResult>;
   /** Streamed chat with tools (SPEC §H). Events are delivered as they arrive; usage is recorded at the end, also on Stop. */
   streamChat(input: ChatStreamInput, onEvent: (event: ChatStreamEvent) => void | Promise<void>): Promise<ChatStreamResult>;
 }
@@ -363,6 +365,28 @@ function buildClient(ctx: Context, source: KeySource, candidate: Candidate, canF
 
   const client: ResolvedAIClient = {
     streamChat,
+    async generateTextFromFile(input) {
+      const messages: ModelMessage[] = [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: input.prompt },
+            input.file.mediaType.startsWith("image/")
+              ? { type: "image", image: input.file.data, mediaType: input.file.mediaType }
+              : { type: "file", data: input.file.data, mediaType: input.file.mediaType },
+          ],
+        },
+      ];
+      // Logged without the file bytes.
+      return run<{ text: string; tokensIn: number; tokensOut: number }>(
+        () => ({ system: input.system, prompt: input.prompt, file: { mediaType: input.file.mediaType, bytes: input.file.data.byteLength } }),
+        async (apiKey) => {
+          const result = await generateText({ model: modelFactory().language(provider, apiKey, candidate.model), ...settings, system: input.system, messages });
+          return { text: result.text, ...usageTokens(result.usage), responseForLog: { text: result.text } };
+        },
+        (other) => other.generateTextFromFile(input),
+      );
+    },
     provider,
     model: candidate.model,
     keySource: source,

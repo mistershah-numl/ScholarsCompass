@@ -337,6 +337,15 @@ test("Phase 6: Coach and contextual chat are reachable and honest when empty", a
 });
 
 
+test("Phase 7: the documents library explains why uploads are off without storage", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+  await page.goto("/dashboard/documents");
+  await expect(page.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/No documents yet/)).toBeVisible();
+  await expect(page.getByText(/used/)).toBeVisible();
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

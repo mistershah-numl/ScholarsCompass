@@ -328,3 +328,24 @@ Routine technical choices made during the build, with reasons. Newest last.
     most one search plus one page read per answer, citations stored on the message.
 87. **Admins see chat ratings aggregated** (chat type, model, up/down counts), never message text.
 
+## Phase 7 — Documents and OCR
+
+88. **One file per upload request** (`POST /api/documents`, multipart) so the browser shows per-file progress with
+    XHR; Server Actions are not used for files (body limits, no progress). The type comes from magic bytes; text
+    types (TXT/MD/TEX) must be valid UTF-8 without NULs and carry their extension. SVG and anything else is refused.
+89. **Storage layout:** `${userId}/documents/${docId}/v${n}-${safeName}`; every file version and every text version
+    is kept (`document_files`, `document_texts`); quota counts all file versions. Account deletion removes the whole
+    `${userId}/` prefix.
+90. **Viewing:** `/api/documents/[id]/file` checks ownership and redirects to a signed URL valid 5 minutes. The
+    bucket's origin (derived from `S3_*`) is added to CSP `img-src`/`frame-src` so PDFs and images show inline;
+    nothing else is relaxed.
+91. **Scan detection and OCR:** a PDF averaging under 200 non-space characters a page, or any image, goes to OCR
+    with `resolveClient("ocr")` (the file sent as an attachment; prompt logs never include file bytes). OCR is
+    charged per page (`ocr_page`), reserved first and refunded on failure. Without credits or a model, a scan is
+    `failed` with the reason and a Retry; a PDF that has a text layer stays usable.
+92. **Chat paperclip:** up to 3 of the user's own documents per message; their text (first 6,000 characters each)
+    is added to the context as untrusted data, and `read_document_excerpt` reads around a phrase. The Coach sees
+    the list of documents. The default CV's text (first 3,000 characters) feeds the profile embedding.
+93. **"Where it's used"** shows email drafts whose attachment list names the document; explicit links to
+    applications and projects come with Phase 8.
+

@@ -15,6 +15,7 @@ import { getSettings, readSettingsFresh, updateSettings } from "@/lib/settings";
 import { IdentityError, identitySchema, saveIdentity } from "@/lib/site/identity";
 import { TURNSTILE_CONTEXT } from "@/lib/turnstile";
 import { legalSchema } from "@/lib/legal";
+import { documentSettingsFormSchema } from "@/lib/documents/schemas";
 import { MICROSOFT_SECRET_CONTEXT } from "@/lib/mailbox/oauth";
 import { emailFormSchema, mailboxImportFormSchema, signInFormSchema } from "./schemas";
 
@@ -151,4 +152,13 @@ export async function saveMailboxImportAction(input: unknown): Promise<ActionRes
     "settings.mailbox_import_update",
   );
   return ok(undefined, "Mailbox import settings saved.");
+}
+
+/** Upload limits for the documents library (SPEC §J.1). */
+export async function saveDocumentSettingsAction(input: unknown): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const parsed = documentSettingsFormSchema.safeParse(input);
+  if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error.issues));
+  await updateSettings({ documents: parsed.data }, auditActor(ctx), await getRequestMeta(), "settings.documents_update");
+  return ok(undefined, "Document limits saved.");
 }

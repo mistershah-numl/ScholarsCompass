@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, NotebookPen, Plus, RefreshCw, Send, Square, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Check, Copy, NotebookPen, Paperclip, Plus, RefreshCw, Send, Square, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Message, Thread, TurnEvent } from "@/lib/chat";
-import { CHAT_MESSAGE_MAX, type ChatScope, type Proposal, type ToolNote } from "@/lib/chat/constants";
+import { CHAT_MAX_ATTACHMENTS, CHAT_MESSAGE_MAX, type ChatScope, type Proposal, type ToolNote } from "@/lib/chat/constants";
 import { formatCredits } from "@/lib/credits/constants";
 import {
+  attachableDocumentsAction,
   decideProposalAction,
   deleteThreadAction,
   loadMessagesAction,
@@ -67,6 +68,8 @@ export function ChatPanel({
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [lookup, setLookup] = useState(false);
+  const [attached, setAttached] = useState<{ id: string; name: string }[]>([]);
+  const [picker, setPicker] = useState<{ id: string; name: string; category: string }[] | null>(null);
   const [busy, startBusy] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -94,7 +97,7 @@ export function ChatPanel({
     return r.data.id;
   }
 
-  async function send(body: { text?: string; regenerate?: boolean; webLookup?: boolean }) {
+  async function send(body: { text?: string; regenerate?: boolean; webLookup?: boolean; documentIds?: string[] }) {
     setError(null);
     setNote(null);
     const id = await ensureThread();
@@ -146,7 +149,8 @@ export function ChatPanel({
     const text = draft.trim();
     if (!text || streaming) return;
     setDraft("");
-    void send({ text, webLookup: lookup });
+    void send({ text, webLookup: lookup, documentIds: attached.map((a) => a.id) });
+    setAttached([]);
   }
 
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
@@ -234,8 +238,9 @@ export function ChatPanel({
         ) : null}
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap">
+            <div key={m.id} className="ml-auto grid max-w-[85%] gap-1 rounded-xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap">
               {m.content}
+              {m.parts.attachments?.length ? <span className="text-xs text-muted-foreground">📎 {m.parts.attachments.map((a) => a.name).join(", ")}</span> : null}
             </div>
           ) : (
             <AssistantMessage
@@ -312,8 +317,61 @@ export function ChatPanel({
             }
           }}
         />
+        {attached.length ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Attached documents">
+            {attached.map((a) => (
+              <li key={a.id} className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
+                {a.name}
+                <button type="button" aria-label={`Remove ${a.name}`} onClick={() => setAttached((x) => x.filter((y) => y.id !== a.id))}>
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {picker ? (
+          <div className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border p-2 text-sm">
+            {picker.length ? (
+              picker.map((d) => (
+                <label key={d.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[var(--primary)]"
+                    checked={attached.some((a) => a.id === d.id)}
+                    disabled={!attached.some((a) => a.id === d.id) && attached.length >= CHAT_MAX_ATTACHMENTS}
+                    onChange={(e) => setAttached((x) => (e.target.checked ? [...x, { id: d.id, name: d.name }] : x.filter((y) => y.id !== d.id)))}
+                  />
+                  {d.name}
+                </label>
+              ))
+            ) : (
+              <p className="text-muted-foreground">
+                No documents with text yet.{" "}
+                <Link href="/dashboard/documents" className="underline underline-offset-4">
+                  Upload one
+                </Link>
+                .
+              </p>
+            )}
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Attach documents"
+              aria-expanded={picker !== null}
+              title={`Attach up to ${CHAT_MAX_ATTACHMENTS} of your documents`}
+              onClick={async () => {
+                if (picker) return setPicker(null);
+                const r = await attachableDocumentsAction();
+                setPicker(r.ok ? r.data : []);
+              }}
+            >
+              <Paperclip aria-hidden="true" />
+            </Button>
             <span>Enter to send, Shift+Enter for a new line.</span>
             {webLookup ? (
               <label className="flex items-center gap-1.5">

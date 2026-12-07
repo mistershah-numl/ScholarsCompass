@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useActionForm } from "@/lib/forms/use-action-form";
+import { documentSettingsFormSchema } from "@/lib/documents/schemas";
 import { legalSchema, type LegalSettings } from "@/lib/legal";
-import { saveEmailSettingsAction, saveLegalAction, saveMailboxImportAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
+import { saveDocumentSettingsAction, saveEmailSettingsAction, saveLegalAction, saveMailboxImportAction, saveSignInOptionsAction, saveSiteIdentityAction, sendTestEmailAction } from "./actions";
 import { emailFormSchema, mailboxImportFormSchema, signInFormSchema } from "./schemas";
 
 export function SiteIdentityForm(props: {
@@ -276,6 +277,27 @@ export function MailboxImportForm({
       </fieldset>
       <div>
         <SubmitButton pending={pending}>Save mailbox import</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function DocumentSettingsForm({ defaults }: { defaults: { maxFileMb: number; defaultQuotaMb: number } }) {
+  const { form, onSubmit, serverError, message, pending } = useActionForm({ schema: documentSettingsFormSchema, action: saveDocumentSettingsAction, defaultValues: defaults });
+  const e = form.formState.errors;
+  return (
+    <form onSubmit={onSubmit} className="grid max-w-lg gap-4" noValidate>
+      <FormAlert error={serverError} message={message} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="maxFileMb" label="Largest file (MB)" error={e.maxFileMb?.message}>
+          <Input type="number" min={1} max={100} {...fieldAria("maxFileMb", e.maxFileMb?.message)} {...form.register("maxFileMb")} />
+        </Field>
+        <Field id="defaultQuotaMb" label="Storage per user (MB)" error={e.defaultQuotaMb?.message} description="Plans can set their own quota.">
+          <Input type="number" min={0} {...fieldAria("defaultQuotaMb", e.defaultQuotaMb?.message, true)} {...form.register("defaultQuotaMb")} />
+        </Field>
+      </div>
+      <div>
+        <SubmitButton pending={pending}>Save limits</SubmitButton>
       </div>
     </form>
   );

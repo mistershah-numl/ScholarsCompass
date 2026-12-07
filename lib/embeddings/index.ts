@@ -97,7 +97,7 @@ export async function ensureEmbedding(embed: Embedder, entityType: EmbeddingEnti
 }
 
 /** The text that represents a user's profile for matching (fields, skills, interests, work). */
-export function profileText(p: Profile): string {
+export function profileText(p: Profile, cvText?: string | null): string {
   return [
     p.topics.length ? `Topics: ${p.topics.join(", ")}` : "",
     p.researchInterests ? `Research interests: ${p.researchInterests}` : "",
@@ -105,10 +105,12 @@ export function profileText(p: Profile): string {
     p.education.length ? `Education: ${p.education.map((e) => [e.level, e.field, e.thesisTitle].filter(Boolean).join(" ")).join("; ")}` : "",
     p.experiences.length ? `Experience: ${p.experiences.map((e) => [e.title, e.description].filter(Boolean).join(" ")).join("; ")}` : "",
     p.publications.length ? `Publications: ${p.publications.map((x) => x.title).join("; ")}` : "",
+    // SPEC §J.3: the default CV feeds the profile embedding.
+    cvText ? `CV: ${cvText.replace(/\s+/g, " ").slice(0, 3000)}` : "",
   ]
     .filter(Boolean)
     .join("\n")
-    .slice(0, 6000);
+    .slice(0, 8000);
 }
 
 export function professorText(p: { fullName: string; researchAreas: string[]; researchSummary: string | null; department?: string | null; workTitles?: string[] }): string {

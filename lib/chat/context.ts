@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { opportunities, outreach, professors, savedOpportunities, users } from "@/lib/db/schema";
 import { listDeadlines } from "@/lib/deadlines";
+import { attachableDocuments } from "@/lib/documents";
 import { getOpportunity } from "@/lib/opportunities";
 import { APPLICATION_STATUS_LABELS, FUNDING_TYPE_LABELS, OPPORTUNITY_TYPE_LABELS, type ApplicationStatus, type FundingType, type OpportunityType } from "@/lib/opportunities/constants";
 import { getProfessor } from "@/lib/professors";
@@ -148,7 +149,7 @@ export async function professorContext(userId: string, id: string): Promise<Enti
 
 /** The Coach's view of the whole journey (SPEC §I): profile, saved items, outreach, deadlines. */
 export async function coachContext(userId: string, now = new Date()): Promise<EntityContext> {
-  const [profile, saved, outreachRows, deadlines] = await Promise.all([
+  const [profile, saved, outreachRows, deadlines, docs] = await Promise.all([
     profileSection(userId),
     db
       .select({ title: opportunities.title, institution: opportunities.institution, status: savedOpportunities.status, priority: savedOpportunities.priority, personalDeadline: savedOpportunities.personalDeadline })
@@ -163,6 +164,7 @@ export async function coachContext(userId: string, now = new Date()): Promise<En
       .where(and(eq(outreach.userId, userId), inArray(outreach.status, ["to_contact", "drafting", "contacted", "follow_up_due", "replied", "meeting_offered", "positive", "on_hold"])))
       .limit(80),
     listDeadlines(userId, { since: now }),
+    attachableDocuments(userId),
   ]);
   const savedMd = saved.length
     ? saved.map((s) => `- ${s.title}${s.institution ? `, ${s.institution}` : ""}: ${APPLICATION_STATUS_LABELS[s.status as ApplicationStatus] ?? s.status}, priority ${s.priority}${s.personalDeadline ? `, my deadline ${s.personalDeadline}` : ""}`).join("\n")
@@ -179,6 +181,7 @@ export async function coachContext(userId: string, now = new Date()): Promise<En
       { key: "status", label: "Saved opportunities", markdown: savedMd },
       { key: "activity", label: "Outreach", markdown: outreachMd },
       { key: "linked", label: "Deadlines in the next 60 days", markdown: deadlinesMd },
+      { key: "facts", label: "My documents", markdown: docs.length ? docs.slice(0, 40).map((d) => `- ${d.name} (${d.category}, id ${d.id})`).join("\n") : "_No documents with text._" },
     ],
   };
 }
