@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { emailDrafts, outreach, outreachEvents, users } from "@/lib/db/schema";
 import { resolveClient } from "@/lib/ai/client";
+import { withCredits } from "@/lib/credits";
 import { getOpportunity } from "@/lib/opportunities";
 import { getProfile } from "@/lib/profile";
 import { DRAFT_LENGTH_WORDS, DRAFT_PURPOSE_LABELS, type DraftPurpose, type DraftRewrite } from "./constants";
@@ -82,13 +83,13 @@ export async function generateDraft(userId: string, professorId: string, input: 
   };
   const client = await resolveClient(userId, "email_draft");
   const purpose = input.purpose as DraftPurpose;
-  const { object } = await client.generateObject(draftOutputSchema, {
+  const { object } = await withCredits(userId, "email_draft", client.keySource, () => client.generateObject(draftOutputSchema, {
     system: SYSTEM,
     prompt:
       `Purpose: ${DRAFT_PURPOSE_LABELS[purpose]}${purpose === "follow_up" && facts.previousEmail ? ` (quote the original send date ${facts.previousEmail.sentOn} and subject, and stay brief)` : ""}.\n` +
       `Language: ${input.language}. Length: about ${DRAFT_LENGTH_WORDS[input.length]} words.\n` +
       `Allowed citation URLs: ${JSON.stringify(sources.map((s) => s.url))}\n\n<facts>\n${JSON.stringify(facts)}\n</facts>`,
-  });
+  }));
   const allowed = new Set(sources.map((s) => s.url));
   const citations = object.citations.filter((c) => allowed.has(c.url)).slice(0, 6);
   const [row] = await db
@@ -154,10 +155,12 @@ export async function rewriteDraft(userId: string, draftId: string, kind: DraftR
   const d = await ownDraft(userId, draftId);
   if (d.sentAt) throw new ProfessorError("Sent emails can't be changed. Start a new draft instead.");
   const client = await resolveClient(userId, "email_draft");
-  const { object } = await client.generateObject(draftOutputSchema, {
-    system: `${SYSTEM} ${REWRITE[kind](language)}`,
-    prompt: `<email>\nSubject: ${d.subject}\n\n${d.body}\n</email>\nKeep these citations unchanged: ${JSON.stringify(d.citations)}`,
-  });
+  const { object } = await withCredits(userId, "email_rewrite", client.keySource, () =>
+    client.generateObject(draftOutputSchema, {
+      system: `${SYSTEM} ${REWRITE[kind](language)}`,
+      prompt: `<email>\nSubject: ${d.subject}\n\n${d.body}\n</email>\nKeep these citations unchanged: ${JSON.stringify(d.citations)}`,
+    }),
+  );
   const allowed = new Set(d.citations.map((c) => c.url));
   const [row] = await db
     .update(emailDrafts)

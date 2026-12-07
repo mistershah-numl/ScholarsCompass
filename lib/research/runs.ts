@@ -1,4 +1,5 @@
 import "server-only";
+import { refundByRef } from "@/lib/credits";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { researchRuns } from "@/lib/db/schema";
@@ -26,7 +27,7 @@ export type StepOutcome = "more" | "done";
 /** Runs that stopped reporting progress (server restart, timeout) are failed so a new run can start. */
 export async function sweepStaleRuns(userId?: string): Promise<void> {
   const cutoff = new Date(Date.now() - STALE_MS);
-  await db
+  const failed = await db
     .update(researchRuns)
     .set({ status: "failed", error: "The run stopped unexpectedly. You can start a new one.", finishedAt: new Date(), state: {} })
     .where(
@@ -35,7 +36,9 @@ export async function sweepStaleRuns(userId?: string): Promise<void> {
         or(lt(researchRuns.heartbeatAt, cutoff), and(sql`${researchRuns.heartbeatAt} is null`, lt(researchRuns.createdAt, cutoff))),
         userId ? eq(researchRuns.userId, userId) : undefined,
       ),
-    );
+    )
+    .returning({ id: researchRuns.id, userId: researchRuns.userId });
+  for (const r of failed) if (r.userId) await refundByRef(r.userId, `run:${r.id}`);
 }
 
 export async function createRun(

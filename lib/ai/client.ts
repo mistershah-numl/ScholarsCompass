@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { APICallError, embedMany, generateText, Output, RetryError, type ModelMessage } from "ai";
+import { APICallError, embedMany, generateText, isStepCount, Output, RetryError, streamText, tool, type ModelMessage, type ToolSet } from "ai";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "@/lib/db";
@@ -40,6 +40,17 @@ export type TextInput = { system?: string; prompt: string } | { system?: string;
 
 export type TextResult = { text: string; tokensIn: number; tokensOut: number; requestId: string };
 
+/** A tool the model may call in a chat. Defined outside lib/ai without importing the AI SDK. */
+export type ChatTool = { description: string; inputSchema: z.ZodType; execute: (input: unknown) => Promise<unknown> };
+
+export type ChatStreamEvent =
+  | { type: "text"; text: string }
+  | { type: "tool-call"; id: string; name: string; input: unknown }
+  | { type: "tool-result"; id: string; name: string; output: unknown };
+
+export type ChatStreamInput = { system: string; messages: ModelMessage[]; tools?: Record<string, ChatTool>; maxSteps?: number; abortSignal?: AbortSignal };
+export type ChatStreamResult = { text: string; tokensIn: number; tokensOut: number; aborted: boolean; requestId: string };
+
 export interface ResolvedAIClient {
   provider: AiProvider;
   model: string;
@@ -49,6 +60,8 @@ export interface ResolvedAIClient {
   generateText(input: TextInput): Promise<TextResult>;
   generateObject<S extends z.ZodType>(schema: S, input: TextInput): Promise<{ object: z.infer<S>; requestId: string }>;
   embed(values: string[]): Promise<{ embeddings: number[][]; requestId: string }>;
+  /** Streamed chat with tools (SPEC §H). Events are delivered as they arrive; usage is recorded at the end, also on Stop. */
+  streamChat(input: ChatStreamInput, onEvent: (event: ChatStreamEvent) => void | Promise<void>): Promise<ChatStreamResult>;
 }
 
 type Candidate = { key: KeyView; model: string };
@@ -295,7 +308,61 @@ function buildClient(ctx: Context, source: KeySource, candidate: Candidate, canF
     }
   }
 
+  async function streamChat(input: ChatStreamInput, onEvent: (event: ChatStreamEvent) => void | Promise<void>): Promise<ChatStreamResult> {
+    const requestId = randomUUID();
+    const started = Date.now();
+    const base = { requestId, userId: ctx.userId, feature: ctx.feature, provider, model: candidate.model, keySource: source, keyId: candidate.key.id };
+    const tools: ToolSet = {};
+    for (const [name, t] of Object.entries(input.tools ?? {})) tools[name] = tool({ description: t.description, inputSchema: t.inputSchema as z.ZodType<Record<string, unknown>>, execute: (args: unknown) => t.execute(args) });
+    let text = "";
+    let aborted = false;
+    let failure: unknown = null;
+    let usage: { inputTokens?: number; outputTokens?: number } | undefined;
+    try {
+      const result = streamText({
+        model: modelFactory().language(provider, await decryptKey(candidate.key.id), candidate.model),
+        ...settings,
+        system: input.system,
+        messages: input.messages,
+        ...(Object.keys(tools).length ? { tools, stopWhen: isStepCount(input.maxSteps ?? 4) } : {}),
+        abortSignal: input.abortSignal,
+        onEnd: (e) => {
+          usage = e.usage;
+        },
+      });
+      for await (const part of result.stream) {
+        if (part.type === "text-delta") {
+          text += part.text;
+          await onEvent({ type: "text", text: part.text });
+        } else if (part.type === "tool-call") await onEvent({ type: "tool-call", id: part.toolCallId, name: part.toolName, input: part.input });
+        else if (part.type === "tool-result") await onEvent({ type: "tool-result", id: part.toolCallId, name: part.toolName, output: part.output });
+        else if (part.type === "abort") aborted = true;
+        else if (part.type === "error") failure = part.error;
+      }
+    } catch (error) {
+      if (input.abortSignal?.aborted) aborted = true;
+      else failure = error;
+    }
+    const tokens = usageTokens(usage);
+    if (failure && !aborted) {
+      const info = describeError(failure);
+      await recordUsage({ ...base, ...tokens, estCostUsd: null, latencyMs: Date.now() - started, status: "error", errorCode: info.code, errorMessage: info.message });
+      if (info.statusCode === 401 || info.statusCode === 403) await markKeyFailure(candidate.key.id, "invalid", info.message);
+      throw new AiUnavailableError(
+        "provider_error",
+        source === "user" ? `Your ${provider} key could not complete this request: ${info.message}` : ctx.isElevated ? `The platform ${provider} key failed: ${info.message}` : "The AI provider could not complete this request. Please try again later.",
+      );
+    }
+    const price = await getPrice(provider, candidate.model);
+    await recordUsage(
+      { ...base, ...tokens, estCostUsd: estimateCostUsd(tokens.tokensIn, tokens.tokensOut, price), latencyMs: Date.now() - started, status: "ok" },
+      ctx.ai.storePromptBodies ? { prompt: { system: input.system, messages: input.messages }, response: { text, aborted } } : undefined,
+    );
+    return { text, ...tokens, aborted, requestId };
+  }
+
   const client: ResolvedAIClient = {
+    streamChat,
     provider,
     model: candidate.model,
     keySource: source,

@@ -10,10 +10,9 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 - **Phases 0–5b done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
   applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
-  Gmail/Outlook mailbox import). See PLAN.md.
-- **Next: Phase 6** (contextual AI + coach). Credit pools are defined in SPEC §M
-  (`general`, `coach`); `credit_ledger` lands with Phase 6/9.
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0008.
+  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach). See PLAN.md.
+- **Next: Phase 7** (documents and OCR).
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0009.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -85,6 +84,11 @@ is committed.
   `advanceMailboxSync` with injectable `{api, classify, now}`, `providers.ts` Gmail/Graph clients, `oauth.ts` sealed
   tokens, pure `parse.ts`/`classify.ts`, `export.ts` exceljs). Sync state lives on `mailbox_connections`, not
   `research_runs`. Start with `requestSync` + `enqueueMailboxSync`. Reply outcomes are suggestions the user confirms.
+- **Credits:** `lib/credits` (`reserve` → `settle`/`refund`, `withCredits`, `adjustCredits`, `refundByRef`); costs in
+  `app_settings.credits` (`parseCreditSettings`). Reserve after `resolveClient` (needs `client.keySource`).
+- **Chat:** `lib/chat` (`runTurn`, threads, proposals), `context.ts` (shared with Copy Context), `tools.ts` (read tools
+  run, change tools only propose; `applyProposal` re-validates). UI in `components/chat/*`; stream route
+  `app/api/chat/[threadId]`.
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,

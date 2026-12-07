@@ -4,7 +4,7 @@ import { DraftEditor, DraftRequestForm } from "@/components/professors/email-com
 import { requireUser } from "@/lib/auth/guards";
 import { listApplications } from "@/lib/opportunities";
 import { getProfessor } from "@/lib/professors";
-import { DRAFT_PURPOSE_LABELS, type DraftPurpose } from "@/lib/professors/constants";
+import { DRAFT_PURPOSES, DRAFT_PURPOSE_LABELS, type DraftPurpose } from "@/lib/professors/constants";
 import { getDraft } from "@/lib/professors/drafts";
 
 export const metadata = { title: "Write an email" };
@@ -54,7 +54,7 @@ export default async function EmailPage({ params, searchParams }: PageProps<"/da
           professorId={id}
           emails={verified}
           opportunities={apps.map((a) => ({ id: a.saved.opportunityId, title: a.title }))}
-          defaultPurpose={contacted ? "follow_up" : "first_contact"}
+          defaultPurpose={typeof sp.purpose === "string" && (DRAFT_PURPOSES as readonly string[]).includes(sp.purpose) ? (sp.purpose as DraftPurpose) : contacted ? "follow_up" : "first_contact"}
         />
       ) : (
         <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">

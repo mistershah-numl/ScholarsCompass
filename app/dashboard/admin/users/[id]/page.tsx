@@ -23,7 +23,9 @@ import { CURRENT_STATUS_LABELS, DEGREE_TYPE_LABELS, FUNDING_LABELS, type Current
 import { countryName } from "@/lib/profile/reference";
 import { adminCanViewMail, adminMailboxSummary } from "@/lib/mailbox";
 import { MAIL_PROVIDER_LABELS } from "@/lib/mailbox/constants";
-import { AiOverrideSelect, UserKeyActions } from "./user-detail-client";
+import { AdjustCreditsForm, AiOverrideSelect, UserKeyActions } from "./user-detail-client";
+import { getBalances, listLedger } from "@/lib/credits";
+import { CREDIT_POOLS, CREDIT_POOL_LABELS, LEDGER_REASON_LABELS, formatCredits } from "@/lib/credits/constants";
 
 export const metadata = { title: "User · Admin" };
 
@@ -84,7 +86,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
       .from(recoveryCodes)
       .where(eq(recoveryCodes.userId, id)),
   ]);
-  const [spend, profile, mailboxes] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id)]);
+  const [spend, profile, mailboxes, balances, ledger] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id), getBalances(id), listLedger(id, 20)]);
   const strength = profileCompleteness(profile);
   const actor = { id: ctx.user.id, role: ctx.user.role };
   const target = { id: user.id, role: user.role ?? null };
@@ -252,6 +254,49 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
             </Table>
           ) : (
             <p className="text-sm text-muted-foreground">This user has not added any API keys.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Credits</h2>
+          </CardTitle>
+          <CardDescription>
+            {CREDIT_POOLS.map((p) => `${CREDIT_POOL_LABELS[p]}: ${formatCredits(balances[p])}`).join(" · ")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {user.role === null ? <AdjustCreditsForm userId={user.id} /> : <p className="text-sm text-muted-foreground">Administrators&apos; credits are not adjusted here.</p>}
+          {ledger.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Pool</TableHead>
+                  <TableHead>Change</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead>Balance</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ledger.map((l) => (
+                  <TableRow key={l.id}>
+                    <TableCell>{formatDateTime(l.createdAt)}</TableCell>
+                    <TableCell>{CREDIT_POOL_LABELS[l.pool]}</TableCell>
+                    <TableCell>{l.delta > 0 ? `+${formatCredits(l.delta)}` : formatCredits(l.delta)}</TableCell>
+                    <TableCell>
+                      {LEDGER_REASON_LABELS[l.reason]}
+                      {l.note ? <span className="block text-xs text-muted-foreground">{l.note}</span> : null}
+                    </TableCell>
+                    <TableCell>{formatCredits(l.balanceAfter)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-muted-foreground">No credit activity.</p>
           )}
         </CardContent>
       </Card>

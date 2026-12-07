@@ -5,6 +5,13 @@ import {
   Bell,
   CalendarClock,
   Compass,
+  CreditCard,
+  FileText,
+  FolderKanban,
+  HeartPulse,
+  MessagesSquare,
+  NotebookPen,
+  Wallet,
   SquareKanban,
   Library,
   DoorOpen,
@@ -47,6 +54,13 @@ const ICONS = {
   applications: SquareKanban,
   deadlines: CalendarClock,
   catalog: Library,
+  coach: MessagesSquare,
+  documents: FileText,
+  projects: FolderKanban,
+  cvs: NotebookPen,
+  plans: CreditCard,
+  payments: Wallet,
+  health: HeartPulse,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean; badge?: number; exclude?: string[] };

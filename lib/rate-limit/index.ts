@@ -30,6 +30,7 @@ export const LIMITS = {
   draft: { limit: 40, windowSeconds: 60 * 60 },
   addEmail: { limit: 20, windowSeconds: 60 * 60 },
   mailboxSync: { limit: 6, windowSeconds: 60 * 60 },
+  chat: { limit: 120, windowSeconds: 60 * 60 },
 } as const;
 
 async function upstash(key: string, windowSeconds: number): Promise<number> {

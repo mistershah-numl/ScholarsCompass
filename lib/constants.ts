@@ -9,6 +9,7 @@ export const FEATURE_FLAGS = [
   "mailbox_import",
   "coach",
   "contextual_chat",
+  "chat_web_lookup",
   "cv_tailoring",
   "ocr",
   "payments",

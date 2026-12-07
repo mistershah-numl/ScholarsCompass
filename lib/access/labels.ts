@@ -25,6 +25,7 @@ export const FEATURE_LABELS: Record<FeatureFlag, string> = {
   mailbox_import: "Mailbox import (Gmail, Outlook)",
   coach: "AI Coach",
   contextual_chat: "Contextual chat",
+  chat_web_lookup: "Web lookup in chat",
   cv_tailoring: "CV tailoring",
   ocr: "Document OCR",
   payments: "Plans and payments",

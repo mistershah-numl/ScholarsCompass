@@ -2,6 +2,8 @@ import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Countdown, OpenStateBadge, VerificationBadge, flag, formatInstant, money, place } from "@/components/opportunities/bits";
+import { CopyContextButton } from "@/components/chat/copy-context";
+import { GatedEntityChat } from "@/components/chat/chat-gate";
 import { DetailActions } from "@/components/opportunities/detail-actions";
 import { TrackingPanel } from "@/components/opportunities/tracking-panel";
 import { Badge } from "@/components/ui/badge";
@@ -93,6 +95,9 @@ export default async function OpportunityPage({ params }: PageProps<"/dashboard/
           isCatalog={opp.visibility === "catalog"}
           editableFields={SUGGESTABLE_FIELDS}
         />
+        <div>
+          <CopyContextButton scope="opportunity" entityId={opp.id} />
+        </div>
       </div>
 
       {opp.description ? <p className="max-w-3xl">{opp.description}</p> : null}
@@ -257,6 +262,16 @@ export default async function OpportunityPage({ params }: PageProps<"/dashboard/
           </CardContent>
         </Card>
       ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Ask about this opportunity</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <GatedEntityChat ctx={ctx} scope="opportunity" entityId={opp.id} />
+        </CardContent>
+      </Card>
     </div>
   );
 }

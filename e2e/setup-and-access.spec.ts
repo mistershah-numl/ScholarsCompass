@@ -322,6 +322,21 @@ test("Phase 5b: mailbox import explains itself before connecting and is empty un
   await expect(page.getByRole("link", { name: "Connect Gmail or Outlook" })).toBeVisible();
 });
 
+test("Phase 6: Coach and contextual chat are reachable and honest when empty", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
+  await page.goto("/dashboard/coach");
+  await expect(page.getByRole("heading", { name: "Coach", level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Start a chat on the left.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("New chat")).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/coach\?thread=[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByLabel("Message")).toBeVisible();
+  await page.goto("/dashboard/admin/credits");
+  await expect(page.getByText(/This page could not be found|404/)).toBeVisible({ timeout: 60_000 });
+});
+
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

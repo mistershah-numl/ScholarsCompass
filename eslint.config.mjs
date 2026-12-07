@@ -33,7 +33,7 @@ const eslintConfig = defineConfig([
   },
   {
     // AI integration tests drive lib/ai with the SDK's mock models; they open no DB connection themselves.
-    files: ["tests/integration/ai.test.ts"],
+    files: ["tests/integration/ai.test.ts", "tests/integration/chat-credits.test.ts"],
     rules: { "no-restricted-imports": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "drizzle/**", "workers/**/node_modules/**", "test-results/**", "playwright-report/**"]),

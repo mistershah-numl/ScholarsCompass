@@ -9,7 +9,8 @@ export type UserAdminAction =
   | "remove_admin"
   | "manage_keys"
   | "view_key"
-  | "set_ai_override";
+  | "set_ai_override"
+  | "adjust_credits";
 
 /**
  * Who may act on whom (BP §2.2):

@@ -11,6 +11,8 @@ import { PROVIDER_INFO } from "@/lib/ai/constants";
 import { deleteKey, getKeyById, KeyError, revealUserKey, setKeyStatus, testStoredKey, type KeyView } from "@/lib/ai/keys";
 import { revealSchema, userOverrideSchema } from "@/lib/ai/schemas";
 import { parseAiSettings } from "@/lib/ai/settings";
+import { adjustCredits } from "@/lib/credits";
+import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/forms/result";
@@ -158,4 +160,23 @@ export async function setUserAiOverrideAction(input: unknown): Promise<ActionRes
     ...(await getRequestMeta()),
   });
   return ok(undefined, "Saved.");
+}
+
+/** Manual credit adjustment (SPEC §M.4): a pool, an amount and a reason. Audited; the user is told. */
+export async function adjustCreditsAction(userId: string, input: unknown): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const loaded = await loadTarget(ctx, userId, "adjust_credits");
+  if ("error" in loaded) return fail(loaded.error ?? "Not allowed.");
+  const parsed = adjustCreditsSchema.safeParse(input);
+  if (!parsed.success) return fail("Check the highlighted fields.", zodFieldErrors(parsed.error.issues));
+  const delta = Number(parsed.data.amount);
+  const balance = await adjustCredits({ userId, pool: parsed.data.pool, delta, reason: "admin_adjustment", note: parsed.data.note, createdBy: ctx.user.id });
+  await recordAudit({ actor: auditActor(ctx), action: "credits.adjusted", targetType: "user", targetId: userId, diff: { pool: parsed.data.pool, delta, note: parsed.data.note, balance }, ...(await getRequestMeta()) });
+  await notify(userId, {
+    kind: "credits.adjusted",
+    title: `${delta > 0 ? "Added" : "Removed"} ${Math.abs(delta)} ${parsed.data.pool} credit${Math.abs(delta) === 1 ? "" : "s"}`,
+    body: parsed.data.note,
+    link: "/dashboard/plans",
+  });
+  return ok(undefined, `Done. New balance: ${balance ?? "unchanged"}.`);
 }

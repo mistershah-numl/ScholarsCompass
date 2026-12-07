@@ -1,4 +1,5 @@
 import "server-only";
+import { refundByRef } from "@/lib/credits";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "@/lib/db";
@@ -642,6 +643,7 @@ export async function advanceOpportunityRun(runId: string, injected?: DiscoveryD
     if (!(error instanceof RunError)) logger.error({ err: error, runId }, "discovery run failed");
     report.durationMs = Date.now() - state.startedAt;
     await saveRun(runId, { status: "failed", error: message, progress, report, state: {}, finishedAt: new Date() });
+    await refundByRef(userId, `run:${runId}`);
     await notify(userId, { kind: "discovery.failed", title: "Discovery run failed", body: message, link: "/dashboard/opportunities?tab=discover" });
     return "done";
   }

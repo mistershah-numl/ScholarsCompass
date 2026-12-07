@@ -5,6 +5,8 @@ import { flag, formatDay, formatInstant } from "@/components/opportunities/bits"
 import { safeHost } from "@/components/professors/discover-panel";
 import { AddEmailForm, CopyButton, OutreachPanel, ProfDetailActions } from "@/components/professors/detail-actions";
 import { ThreadActions } from "@/components/professors/mailbox-thread";
+import { CopyContextButton } from "@/components/chat/copy-context";
+import { GatedEntityChat } from "@/components/chat/chat-gate";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
@@ -35,6 +37,7 @@ const VIEWS = [
   ["publications", "Publications"],
   ["outreach", "Outreach"],
   ["related", "Related"],
+  ["chat", "Ask AI"],
 ] as const;
 type View = (typeof VIEWS)[number][0];
 
@@ -122,6 +125,9 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
           isCatalog={prof.visibility === "catalog"}
           editableFields={PROF_SUGGESTABLE_FIELDS}
         />
+        <div>
+          <CopyContextButton scope="professor" entityId={prof.id} />
+        </div>
       </div>
 
       <nav aria-label="Professor sections" className="flex gap-1 overflow-x-auto border-b">
@@ -364,6 +370,8 @@ export default async function ProfessorPage({ params, searchParams }: PageProps<
           <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">Save this professor to track your outreach: status, follow-ups, notes and sent emails.</p>
         )
       ) : null}
+
+      {view === "chat" ? <GatedEntityChat ctx={ctx} scope="professor" entityId={prof.id} /> : null}
 
       {view === "related" ? <Related userId={ctx.user.id} prof={prof} coauthors={[...new Set(works.flatMap((w) => w.coauthors))]} /> : null}
     </div>

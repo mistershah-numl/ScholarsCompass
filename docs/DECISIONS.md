@@ -300,3 +300,31 @@ Routine technical choices made during the build, with reasons. Newest last.
     email 14+ days old (or two emails, the last 21+ days old); Wait = sent under 10–14 days ago or a recent reply;
     No = declined, bounced, 3+ unanswered, silent for 90+ days (or 60+ after a reply), or a weak fit (grade C).
 
+## Phase 6 — Contextual AI and Coach
+
+80. **Credits are a ledger plus a cached balance** (`credit_ledger`, `credit_balances`, SPEC §M.5). Every change is one
+    ledger row written in the same transaction as an atomic conditional `update … set balance = balance + Δ where
+    balance >= cost`, so two concurrent actions can never spend the same credits; `balanceMismatches()` reconciles.
+    Pools: `general` and `coach`. Costs are per action in `app_settings.credits` (nothing seeded: a missing cost is
+    free and the admin sees a warning).
+81. **Charging rule:** credits are reserved after `resolveClient` says which key will be used. Platform-key calls
+    are charged; own-key calls only when the BYOK exemption is off; owner/admins never when "Owner and admins bypass
+    limits" is on. A failed call refunds in full (`withCredits`); a discovery run is charged at start and refunded by
+    reference (`run:<id>`) if it fails or is swept as stale.
+82. **Chat streams as NDJSON from a route handler** (`/api/chat/[threadId]`), not the AI SDK UI protocol: the client
+    reads events (`user`, `text`, `tool`, `done`, `error`). Stop aborts the request; the server keeps what was
+    written and charges it, or refunds when nothing was written. `lib/ai` stays the only AI SDK importer
+    (`streamChat` with tools defined as plain `{description, inputSchema, execute}`).
+83. **Tools that change data only propose** (`update_tracking`, `create_reminder`, `open_composer`). The proposal is
+    stored on the message and applied when the user clicks Apply, after the same validation and ownership checks
+    run again. Read tools see only the user's own data and the shared catalog. No tool reaches roles, plans,
+    payments, credits, keys, settings or other users.
+84. **History sent to the model is the last 24 messages**, with a note that older ones are omitted (no automatic
+    summarisation, which would spend credits silently). Context (profile, entity facts and sources, status and
+    notes) is rebuilt each turn and wrapped in `<untrusted>`.
+85. **Copy Context and chat context are the same sections** (`lib/chat/context.ts`), so what the user can copy is
+    what the model sees; no internal ids, keys or other users' data.
+86. **Web lookup is opt-in per message**: a checkbox showing its credit cost, behind the `chat_web_lookup` flag; at
+    most one search plus one page read per answer, citations stored on the message.
+87. **Admins see chat ratings aggregated** (chat type, model, up/down counts), never message text.
+

@@ -12,3 +12,5 @@ export * from "./opportunities";
 export * from "./professors";
 export * from "./embeddings";
 export * from "./mailbox";
+export * from "./credits";
+export * from "./chat";

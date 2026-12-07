@@ -1,5 +1,11 @@
 "use server";
 
+import { eq } from "drizzle-orm";
+import { resolveClient } from "@/lib/ai/client";
+import { CreditError, reserve } from "@/lib/credits";
+import { db } from "@/lib/db";
+import { researchRuns } from "@/lib/db/schema";
+
 import { featureAllowed, featureOffMessage } from "@/lib/access/features";
 import { AiUnavailableError } from "@/lib/ai/client";
 import { recordAudit } from "@/lib/audit";
@@ -47,6 +53,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]
 function known(error: unknown): string | null {
   if (error instanceof OpportunityError || error instanceof RunError || error instanceof FetchDetailsError) return error.message;
   if (error instanceof AiUnavailableError) return error.userMessage;
+  if (error instanceof CreditError) return error.message;
   return null;
 }
 
@@ -75,7 +82,14 @@ export async function startRunAction(input: unknown): Promise<ActionResult<{ run
     const profile = await getProfile(ctx.user.id);
     if (!profile.onboardedAt) return fail("Finish setting up your profile first: discovery uses your goals.");
     const { mode, hint, countries, types, topics } = parsed.data;
+    const client = await resolveClient(ctx.user.id, "discovery");
     const runId = await createRun(ctx.user.id, { mode, hint, filters: { countries, types, topics } });
+    try {
+      await reserve(ctx.user.id, mode === "deep" ? "discovery_deep" : "discovery_quick", client.keySource, { ref: `run:${runId}` });
+    } catch (error) {
+      await db.delete(researchRuns).where(eq(researchRuns.id, runId));
+      throw error;
+    }
     await recordAudit({ actor: auditActor(ctx), action: "discovery.started", targetType: "research_run", targetId: runId, diff: { mode }, ...(await getRequestMeta()) });
     await enqueueRun(runId);
     return ok({ runId }, "Discovery started. You can leave this page; you'll get a notification when it's done.");

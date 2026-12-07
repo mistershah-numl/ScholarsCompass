@@ -11,8 +11,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { USER_AI_OVERRIDES, USER_AI_OVERRIDE_LABELS, type UserAiOverride } from "@/lib/ai/constants";
 import { revealSchema } from "@/lib/ai/schemas";
+import { CREDIT_POOLS, CREDIT_POOL_LABELS } from "@/lib/credits/constants";
+import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { useActionForm } from "@/lib/forms/use-action-form";
-import { adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
+import { adjustCreditsAction, adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
 
 const REVEAL_SECONDS = 30;
 
@@ -177,5 +179,38 @@ export function AiOverrideSelect({ userId, value, disabled }: { userId: string; 
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function AdjustCreditsForm({ userId }: { userId: string }) {
+  const { form, onSubmit, serverError, message, pending } = useActionForm({
+    schema: adjustCreditsSchema,
+    action: (v) => adjustCreditsAction(userId, v),
+    defaultValues: { pool: "general", amount: "", note: "" },
+    resetOnSuccess: true,
+  });
+  const e = form.formState.errors;
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[10rem_8rem_1fr_auto] sm:items-end" noValidate>
+      <div className="sm:col-span-4">
+        <FormAlert error={serverError} message={message} />
+      </div>
+      <Field id="adj-pool" label="Pool">
+        <NativeSelect id="adj-pool" {...form.register("pool")}>
+          {CREDIT_POOLS.map((p) => (
+            <option key={p} value={p}>
+              {CREDIT_POOL_LABELS[p]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field id="adj-amount" label="Amount (+/−)" error={e.amount?.message}>
+        <Input inputMode="decimal" {...fieldAria("adj-amount", e.amount?.message)} {...form.register("amount")} />
+      </Field>
+      <Field id="adj-note" label="Reason" error={e.note?.message}>
+        <Input {...fieldAria("adj-note", e.note?.message)} {...form.register("note")} />
+      </Field>
+      <SubmitButton pending={pending}>Adjust</SubmitButton>
+    </form>
   );
 }

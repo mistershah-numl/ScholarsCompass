@@ -1,3 +1,4 @@
+import { refundByRef } from "@/lib/credits";
 import { findMailboxContact, mailboxContacts } from "@/lib/mailbox";
 import "server-only";
 import { and, eq } from "drizzle-orm";
@@ -653,6 +654,7 @@ export async function advanceProfessorRun(runId: string, injected?: ProfDiscover
     if (!(error instanceof RunError)) logger.error({ err: error, runId }, "professor run failed");
     report.durationMs = Date.now() - state.startedAt;
     await saveRun(runId, { status: "failed", error: message, progress, report, state: {}, finishedAt: new Date() });
+    await refundByRef(userId, `run:${runId}`);
     await notify(userId, { kind: "discovery.failed", title: "Professor search failed", body: message, link: "/dashboard/professors?tab=discover" });
     return "done";
   }

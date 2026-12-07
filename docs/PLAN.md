@@ -129,8 +129,17 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Admin: Microsoft app, owner-only visibility toggle, audited per-user mail view; privacy page and data export | `app/dashboard/admin/site/*`, `app/dashboard/admin/users/[id]/mail`, `lib/legal`, `lib/account` |
 | ☑ Tests: fictional Gmail/Graph fixtures; parse/classify/provider units; integration (statuses, bounce, advice, linking, confirm flow, re-sync idempotent, xlsx read back, delete); E2E empty states | `lib/mailbox/*.test.ts`, `tests/integration/mailbox.test.ts`, `e2e/` |
 
-## Phase 6 — Contextual AI + Coach ☐ (SPEC)
-Opportunity/professor chats with controlled tools, Markdown rendering (sanitised), Copy Context, Coach with separate credit pool, BYOK accounting tests, tool-safety tests.
+## Phase 6 — Contextual AI + Coach ☑ (DB/E2E verification pending)
+| Item | Where |
+|---|---|
+| ☑ Credit ledger + balances (reserve/settle/refund, atomic, reconciliation), per-action costs, BYOK/admin rules | `lib/credits`, `lib/db/schema/credits.ts`, migration 0009 |
+| ☑ Credits wired into discovery runs, drafts/rewrites, Fetch details, mailbox AI | `app/dashboard/*/actions.ts`, `lib/professors/drafts.ts`, `lib/discovery/*` |
+| ☑ Streaming chat with tools (`streamChat`), NDJSON route, Stop, Regenerate, ratings, Use as note | `lib/ai/client.ts`, `lib/chat`, `app/api/chat/[threadId]` |
+| ☑ Tools: read_profile, read_entity, search_catalog, list_my_saved, update_tracking/create_reminder/open_composer (Apply), web_lookup (opt-in) | `lib/chat/tools.ts` |
+| ☑ Opportunity and professor chat, Copy Context dialog | `components/chat/*`, detail pages |
+| ☑ Coach page: threads (pin/rename/delete), 5 modes, coach pool | `app/dashboard/coach` |
+| ☑ Admin: credit costs, user credit adjustment + ledger, chat feedback | `app/dashboard/admin/credits`, `admin/users/[id]`, `admin/ai/usage` |
+| ☑ Tests: credits units; integration (platform-only charging, BYOK exemption, concurrency, refunds, tool proposals, Apply ownership) | `lib/credits/credits.test.ts`, `tests/integration/chat-credits.test.ts` |
 
 ## Phase 7 — Documents & OCR ☐ (SPEC)
 S3 storage service (signed URLs ≤ 5 min, `/{userId}/...` keys, magic-byte checks), parsing (unpdf, mammoth, tex), LLM OCR + Force OCR, library UI, custom "Other" labels. Fixture extraction tests.

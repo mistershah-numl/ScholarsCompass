@@ -56,6 +56,8 @@ export const appSettings = pgTable(
     email: jsonb("email").$type<EmailSettings>().notNull().default({ provider: "none" }),
     /** AI key policy, limits and logging (BP §4.3, §4.5, §5.3, §5.4). Parsed by lib/ai/settings.ts. */
     ai: jsonb("ai").$type<Record<string, unknown>>().notNull().default({}),
+    /** Credit costs and plan rules (SPEC §M), parsed by `parseCreditSettings`. */
+    credits: jsonb("credits").$type<Record<string, unknown>>().notNull().default({}),
     /** Privacy/terms page inputs (BP §9). Parsed by lib/legal. */
     legal: jsonb("legal").$type<Record<string, unknown>>().notNull().default({}),
 

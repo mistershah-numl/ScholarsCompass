@@ -1,5 +1,11 @@
 "use server";
 
+import { eq } from "drizzle-orm";
+import { resolveClient } from "@/lib/ai/client";
+import { CreditError, reserve } from "@/lib/credits";
+import { db } from "@/lib/db";
+import { researchRuns } from "@/lib/db/schema";
+
 import { featureAllowed, featureOffMessage } from "@/lib/access/features";
 import { AiUnavailableError } from "@/lib/ai/client";
 import { recordAudit } from "@/lib/audit";
@@ -55,6 +61,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]
 function known(error: unknown): string | null {
   if (error instanceof ProfessorError || error instanceof RunError) return error.message;
   if (error instanceof AiUnavailableError) return error.userMessage;
+  if (error instanceof CreditError) return error.message;
   return null;
 }
 
@@ -83,7 +90,14 @@ export async function startProfRunAction(input: unknown): Promise<ActionResult<{
     const profile = await getProfile(ctx.user.id);
     if (!profile.onboardedAt) return fail("Finish setting up your profile first: the search uses your research interests.");
     const { mode, hint, countries, topics, recruitingOnly } = parsed.data;
+    const client = await resolveClient(ctx.user.id, "professor_finding");
     const runId = await createProfessorRun(ctx.user.id, { mode, hint, filters: { countries, topics, recruitingOnly } });
+    try {
+      await reserve(ctx.user.id, mode === "deep" ? "professor_deep" : "professor_quick", client.keySource, { ref: `run:${runId}` });
+    } catch (error) {
+      await db.delete(researchRuns).where(eq(researchRuns.id, runId));
+      throw error;
+    }
     await recordAudit({ actor: auditActor(ctx), action: "professor_discovery.started", targetType: "research_run", targetId: runId, diff: { mode }, ...(await getRequestMeta()) });
     await enqueueRun(runId);
     return ok({ runId }, "Search started. You can leave this page; you'll get a notification when it's done.");
