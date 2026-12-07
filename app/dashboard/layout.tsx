@@ -1,5 +1,6 @@
 import { Bell } from "lucide-react";
 import { cookies, headers } from "next/headers";
+import { pendingPaymentCount } from "@/lib/plans";
 import Link from "next/link";
 import { SiteBrand } from "@/components/site-brand";
 import { AppSidebar, MobileNav, type NavSection } from "@/components/shell/app-sidebar";
@@ -17,11 +18,12 @@ import { logoutAction } from "../(public)/actions";
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const pathname = (await headers()).get("x-pathname") ?? "/dashboard";
   const ctx = await requireUser({ next: pathname });
-  const [unread, profile, cookieStore, openReports] = await Promise.all([
+  const [unread, profile, cookieStore, openReports, pendingPayments] = await Promise.all([
     unreadNotificationCount(ctx.user.id),
     getProfile(ctx.user.id),
     cookies(),
     ctx.isAdmin ? Promise.all([openReportCount(), openProfReportCount()]).then(([a, b]) => a + b) : Promise.resolve(0),
+    ctx.isAdmin ? pendingPaymentCount() : Promise.resolve(0),
   ]);
   const sidebarCookie = cookieStore.get(SIDEBAR_COOKIE)?.value;
   const collapsed = sidebarCookie ? sidebarCookie === "collapsed" : Boolean(profile.preferences.sidebarCollapsed);
@@ -46,6 +48,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       label: "Account",
       items: [
         { href: "/dashboard/notifications", label: "Notifications", icon: "bell", badge: unread },
+        { href: "/dashboard/plans", label: "Plans and credits", icon: "plans" },
         { href: "/dashboard/settings/api-keys", label: "API keys", icon: "keys" },
         { href: "/dashboard/settings", label: "Settings", icon: "settings", exclude: ["/dashboard/settings/api-keys"] },
       ],
@@ -59,6 +62,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               { href: "/dashboard/admin/users", label: "Users", icon: "users" },
               { href: "/dashboard/admin/catalog", label: "Catalog", icon: "catalog", badge: openReports },
               { href: "/dashboard/admin/ai", label: "AI", icon: "ai" },
+              { href: "/dashboard/admin/payments", label: "Payments", icon: "payments", badge: pendingPayments },
+              { href: "/dashboard/admin/plans", label: "Plans", icon: "plans" },
               { href: "/dashboard/admin/credits", label: "Credits", icon: "plans" },
               { href: "/dashboard/admin/audit", label: "Audit log", icon: "audit" },
               { href: "/dashboard/admin/access", label: "Access", icon: "access" },

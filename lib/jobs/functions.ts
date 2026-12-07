@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { repairVersion } from "@/lib/cv/ai";
 import { compileVersion } from "@/lib/cv";
 import { processDocument, sweepStaleDocuments } from "@/lib/documents/process";
+import { runPlanExpiry } from "@/lib/plans";
 import { advanceMailboxSync, connectionsDueForSync, requestSync, sweepStaleSyncs } from "@/lib/mailbox/sync";
 import { recheckSavedOpportunities } from "@/lib/opportunities/link-check";
 import { reverifySavedProfessors } from "@/lib/professors/recheck";
@@ -131,4 +132,7 @@ export const cvRepair = inngest.createFunction(
   },
 );
 
-export const functions = [cvCompile, cvRepair, documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];
+/** SPEC §M.2: plan expiry warnings (7 days, 1 day) and expiry, daily. */
+export const dailyPlanExpiry = inngest.createFunction({ id: "daily-plan-expiry", triggers: [{ cron: "TZ=UTC 30 4 * * *" }], retries: 1 }, async ({ step }) => step.run("expire", () => runPlanExpiry()));
+
+export const functions = [dailyPlanExpiry, cvCompile, cvRepair, documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];

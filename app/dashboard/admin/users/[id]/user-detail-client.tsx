@@ -14,7 +14,7 @@ import { revealSchema } from "@/lib/ai/schemas";
 import { CREDIT_POOLS, CREDIT_POOL_LABELS } from "@/lib/credits/constants";
 import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { useActionForm } from "@/lib/forms/use-action-form";
-import { adjustCreditsAction, adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
+import { adjustCreditsAction, assignPlanAction, adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
 
 const REVEAL_SECONDS = 30;
 
@@ -212,5 +212,42 @@ export function AdjustCreditsForm({ userId }: { userId: string }) {
       </Field>
       <SubmitButton pending={pending}>Adjust</SubmitButton>
     </form>
+  );
+}
+
+export function AssignPlanForm({ userId, plans, current }: { userId: string; plans: { id: string; name: string }[]; current: string }) {
+  const [planId, setPlanId] = useState(current);
+  const [grant, setGrant] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex flex-wrap items-end gap-3 text-sm">
+      <Field id="assign-plan" label="Plan">
+        <NativeSelect id="assign-plan" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <option value="">No plan</option>
+          {plans.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <label className="flex items-center gap-2 pb-2">
+        <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={grant} onChange={(e) => setGrant(e.target.checked)} /> Grant its credits
+      </label>
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await assignPlanAction(userId, planId, grant);
+            setNote(r.ok ? (r.message ?? "Done.") : r.error);
+          })
+        }
+      >
+        Change plan
+      </Button>
+      {note ? <span role="status">{note}</span> : null}
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { eq } from "drizzle-orm";
 import { resolveClient } from "@/lib/ai/client";
 import { CreditError, reserve } from "@/lib/credits";
+import { planAllowances, runsToday } from "@/lib/plans";
 import { db } from "@/lib/db";
 import { researchRuns } from "@/lib/db/schema";
 
@@ -90,6 +91,9 @@ export async function startProfRunAction(input: unknown): Promise<ActionResult<{
     const profile = await getProfile(ctx.user.id);
     if (!profile.onboardedAt) return fail("Finish setting up your profile first: the search uses your research interests.");
     const { mode, hint, countries, topics, recruitingOnly } = parsed.data;
+    const allow = await planAllowances(ctx.user.id);
+    if (mode === "deep" && !allow.deepDiscovery) return fail(`Deep searches are not included in your ${allow.planName ?? "current"} plan. Use a quick search, or choose another plan.`);
+    if (allow.maxRunsPerDay !== null && (await runsToday(ctx.user.id)) >= allow.maxRunsPerDay) return fail(`Your plan allows ${allow.maxRunsPerDay} searches a day. Try again tomorrow.`);
     const client = await resolveClient(ctx.user.id, "professor_finding");
     const runId = await createProfessorRun(ctx.user.id, { mode, hint, filters: { countries, topics, recruitingOnly } });
     try {

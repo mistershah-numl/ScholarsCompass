@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { documentFiles, documentLabels, documents, documentTexts, emailDrafts } from "@/lib/db/schema";
+import { planStorageQuotaMb } from "@/lib/plans";
 import { readSettingsFresh } from "@/lib/settings";
 import { deleteObject, isStorageConfigured, putObject, signedGetUrl } from "@/lib/storage";
 import { DOC_CATEGORIES, type DocCategory } from "./constants";
@@ -20,14 +21,6 @@ export async function documentLimits(userId: string): Promise<{ maxFileBytes: nu
   return { maxFileBytes: s.maxFileMb * 1024 * 1024, quotaBytes: (planQuotaMb ?? s.defaultQuotaMb) * 1024 * 1024 };
 }
 
-/** The storage quota of the user's active plan, if any (Phase 9 sets it). */
-let planQuotaLookup: (userId: string) => Promise<number | null> = async () => null;
-export function setPlanQuotaLookup(fn: (userId: string) => Promise<number | null>) {
-  planQuotaLookup = fn;
-}
-async function planStorageQuotaMb(userId: string) {
-  return planQuotaLookup(userId);
-}
 
 export async function storageUsed(userId: string): Promise<number> {
   const [r] = await db

@@ -23,7 +23,8 @@ import { CURRENT_STATUS_LABELS, DEGREE_TYPE_LABELS, FUNDING_LABELS, type Current
 import { countryName } from "@/lib/profile/reference";
 import { adminCanViewMail, adminMailboxSummary } from "@/lib/mailbox";
 import { MAIL_PROVIDER_LABELS } from "@/lib/mailbox/constants";
-import { AdjustCreditsForm, AiOverrideSelect, UserKeyActions } from "./user-detail-client";
+import { AdjustCreditsForm, AiOverrideSelect, AssignPlanForm, UserKeyActions } from "./user-detail-client";
+import { currentPlan, listPlans } from "@/lib/plans";
 import { getBalances, listLedger } from "@/lib/credits";
 import { CREDIT_POOLS, CREDIT_POOL_LABELS, LEDGER_REASON_LABELS, formatCredits } from "@/lib/credits/constants";
 
@@ -86,7 +87,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
       .from(recoveryCodes)
       .where(eq(recoveryCodes.userId, id)),
   ]);
-  const [spend, profile, mailboxes, balances, ledger] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id), getBalances(id), listLedger(id, 20)]);
+  const [spend, profile, mailboxes, balances, ledger, plan, allPlans] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id), getBalances(id), listLedger(id, 20), currentPlan(id), listPlans()]);
   const strength = profileCompleteness(profile);
   const actor = { id: ctx.user.id, role: ctx.user.role };
   const target = { id: user.id, role: user.role ?? null };
@@ -264,10 +265,11 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
             <h2>Credits</h2>
           </CardTitle>
           <CardDescription>
-            {CREDIT_POOLS.map((p) => `${CREDIT_POOL_LABELS[p]}: ${formatCredits(balances[p])}`).join(" · ")}
+            {CREDIT_POOLS.map((p) => `${CREDIT_POOL_LABELS[p]}: ${formatCredits(balances[p])}`).join(" · ")} · Plan: {plan ? `${plan.plan.name}${plan.assignment.endsAt ? ` until ${formatDate(plan.assignment.endsAt)}` : ""}` : "none"}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
+          {user.role === null ? <AssignPlanForm userId={user.id} plans={allPlans.map((p) => ({ id: p.id, name: p.name }))} current={plan?.plan.id ?? ""} /> : null}
           {user.role === null ? <AdjustCreditsForm userId={user.id} /> : <p className="text-sm text-muted-foreground">Administrators&apos; credits are not adjusted here.</p>}
           {ledger.length ? (
             <Table>

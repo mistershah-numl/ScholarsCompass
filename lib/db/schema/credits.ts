@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { CREDIT_POOLS, LEDGER_REASONS } from "@/lib/credits/constants";
 
@@ -36,5 +36,10 @@ export const creditLedger = pgTable(
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("credit_ledger_user_idx").on(t.userId, t.createdAt), check("credit_ledger_delta_nonzero", sql`${t.delta} <> 0`)],
+  (t) => [
+    index("credit_ledger_user_idx").on(t.userId, t.createdAt),
+    check("credit_ledger_delta_nonzero", sql`${t.delta} <> 0`),
+    // A payment grants (or reverses) credits once per pool, even under concurrent approval (SPEC §M.4).
+    uniqueIndex("credit_ledger_grant_once").on(t.ref, t.pool, t.reason).where(sql`${t.reason} in ('plan_purchase', 'reversal', 'starter')`),
+  ],
 );

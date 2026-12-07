@@ -166,8 +166,15 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Application workspace (50/50, draggable, remembered; tabs on mobile; workspace chat with tailor_cv/link_items) | `app/dashboard/workspace`, `components/workspace` |
 | ☑ Tests: problematic LaTeX fixture set (bounded actionable errors), uploads, templates escaping, diff, fact check, patches, links; worker test (when configured); IDOR/immutability integration; E2E | `lib/latex/latex.test.ts`, `lib/cv/cv.test.ts`, `tests/integration/{projects-cvs,latex-worker}.test.ts` |
 
-## Phase 9 — Plans & payments ☐ (SPEC §M)
-Plans (amount + currency), receiving accounts (admin records, QR upload), two-step apply, proof upload, admin review, transactional idempotent approval, ledger. Concurrency double-approve test.
+## Phase 9 — Plans & payments ☑ (DB/E2E verification pending)
+| Item | Where |
+|---|---|
+| ☑ Schema: plans, receiving_accounts, payment_requests, user_plans; one-grant ledger index (migration 0012) | `lib/db/schema/plans.ts`, `lib/db/schema/credits.ts` |
+| ☑ User: plans, balances, current plan, pay page (accounts, copy buttons, QR, reference, exchange note), proof upload, history, ledger, printable receipt | `app/dashboard/plans/*`, `app/api/payments/*` |
+| ☑ Admin: queue with filters, review (proof inline, mismatch, duplicates), approve (transactional, idempotent), reject, request info, reverse (fresh 2FA) | `app/dashboard/admin/payments/*`, `lib/plans` |
+| ☑ Admin: plans CRUD, receiving accounts with QR, default plan, expiry rule, exchange note; change a user's plan | `app/dashboard/admin/plans`, `admin/users/[id]` |
+| ☑ Default plan for new users (once), plan expiry job with warnings, allowances (deep, runs/day, storage) | `lib/plans`, `lib/jobs/functions.ts` |
+| ☑ Tests: concurrent double-approve credits once; reversal; reject/needs-info; IDOR; default plan once; expiry | `tests/integration/payments.test.ts`, `lib/plans/plans.test.ts` |
 
 ## Phase 10 — God's Eye admin ☐
 Overview KPIs + charts + activity feed, users table + detail tabs, impersonation, key reveal (password + TOTP + reason, 30 s, audited, user-visible history), AI logs, catalog CRUD/merge, system health/jobs/danger zone, audit log.

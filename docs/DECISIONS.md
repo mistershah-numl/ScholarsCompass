@@ -387,3 +387,23 @@ Routine technical choices made during the build, with reasons. Newest last.
      draggable and keyboard-adjustable, saved in `profiles.preferences.workspaceSplit`; on mobile the panes are
      tabs. The workspace chat can propose `tailor_cv` and `link_items`; both apply only on click.
 
+## Phase 9 — Plans and manual payments
+
+104. **A payment request exists from "Choose plan"** (status `draft`) so its reference (`SC-XXXX-XX`, no 0/O/1/I)
+     stays the same while the user pays; drafts are invisible to admins. Submitting the proof moves it to
+     `pending`; `needs_info` → re-submit with a reply; `approved`, `rejected`, `reversed` are final.
+105. **Approval is idempotent at two levels:** the status change is a conditional update inside the transaction
+     (only one concurrent approver wins), and `credit_ledger` has a partial unique index on (ref, pool, reason) for
+     `plan_purchase`, `reversal` and `starter`, so a grant can't be written twice even by a bug elsewhere.
+106. **Plans in force** are rows in `user_plans` (latest started, not ended, not expired). A new approval ends the
+     previous plan. When a plan ends: the user returns to the default plan; unused credits expire only if the
+     admin turned that on (ledger `expiry` entries). Warnings 7 days and 1 day before. The daily job does this;
+     plan *enforcement* reads `endsAt` directly, so it is correct even without jobs.
+107. **Reversal** writes negative `reversal` entries equal to what was granted (balances may go negative; AI
+     stops until positive, because `reserve` needs funds) and needs a fresh second factor.
+108. **Proofs** are images or PDFs checked by magic bytes, ≤ 10 MB, in object storage under the user's prefix,
+     viewable by the owner and admins through 5-minute signed links. Without storage, the proof step says so.
+109. **Plan allowances** apply only when the user has a plan: deep searches, searches per day and the storage
+     quota. Without a plan nothing extra is restricted (credits still apply). Admins can change a user's plan,
+     optionally granting its credits.
+

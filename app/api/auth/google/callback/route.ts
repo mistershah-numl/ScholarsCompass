@@ -1,4 +1,5 @@
 import { decodeIdToken } from "arctic";
+import { ensureDefaultPlan } from "@/lib/plans";
 import { and, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { accessDecision, registrationDecision } from "@/lib/access/policy";
@@ -80,6 +81,7 @@ export async function GET(request: Request) {
       if (!user) return fail("google");
       userId = user.id;
       created = true;
+      await ensureDefaultPlan(user.id).catch(() => undefined);
     }
     await db.insert(oauthAccounts).values({ provider: "google", providerAccountId: claims.sub, userId }).onConflictDoNothing();
   }

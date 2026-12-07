@@ -1,5 +1,7 @@
 "use server";
 
+import { ensureDefaultPlan } from "@/lib/plans";
+
 import { redirect } from "next/navigation";
 import { accessDecision, registrationDecision } from "@/lib/access/policy";
 import { recordAudit } from "@/lib/audit";
@@ -187,6 +189,7 @@ export async function signupAction(input: unknown): Promise<ActionResult | void>
 
   try {
     const user = await registerUser({ email, name, password, inviteCode: invite, consumeInvite: decision.consumesInvite });
+    await ensureDefaultPlan(user.id).catch(() => undefined);
     await recordAudit({
       actor: { id: user.id, email: user.email, role: "user" },
       action: "auth.signup",

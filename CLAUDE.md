@@ -10,9 +10,9 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 - **Phases 0–5b done** (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
   applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
-  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace). See PLAN.md.
-- **Next: Phase 9** (plans and payments).
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0011.
+  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace; plans and manual payments). See PLAN.md.
+- **Next: Phase 10** (God's Eye admin).
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0012.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -96,6 +96,8 @@ is committed.
   `lib/cv` (versions are immutable: always `addVersion`; compile with `enqueueCvCompile`), `lib/cv/ai.ts` (tailor,
   repair, shorten), `lib/latex` (worker client, upload rules, `explainLog`), `lib/statements`. Write LaTeX-heavy
   TS with the editor tool, not shell heredocs (backslashes get collapsed).
+- **Plans and payments:** `lib/plans` (`approvePayment` is idempotent; `currentPlan`, `planAllowances`,
+  `ensureDefaultPlan`, `runPlanExpiry`). Never write plan grants outside `approvePayment`/`assignPlan`.
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,

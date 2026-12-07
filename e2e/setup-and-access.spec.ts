@@ -364,6 +364,17 @@ test("Phase 8: projects and CVs start empty, and a project can be added and edit
   await expect(page.getByLabel("One-line summary")).toHaveValue("Detecting attacks on smart-home devices.", { timeout: 60_000 });
 });
 
+test("Phase 9: plans page is honest when nothing is offered, and admin pages are hidden from users", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/dashboard/, { timeout: 60_000 });
+  await page.goto("/dashboard/plans");
+  await expect(page.getByRole("heading", { name: "Plans and credits", level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("No plans are offered on this site yet.")).toBeVisible();
+  await expect(page.getByText("No credit activity yet.")).toBeVisible();
+  await page.goto("/dashboard/admin/payments");
+  await expect(page.getByText(/This page could not be found|404/)).toBeVisible({ timeout: 60_000 });
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

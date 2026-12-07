@@ -12,6 +12,7 @@ import { deleteKey, getKeyById, KeyError, revealUserKey, setKeyStatus, testStore
 import { revealSchema, userOverrideSchema } from "@/lib/ai/schemas";
 import { parseAiSettings } from "@/lib/ai/settings";
 import { adjustCredits } from "@/lib/credits";
+import { PlanError, assignPlan, endPlan } from "@/lib/plans";
 import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -179,4 +180,25 @@ export async function adjustCreditsAction(userId: string, input: unknown): Promi
     link: "/dashboard/plans",
   });
   return ok(undefined, `Done. New balance: ${balance ?? "unchanged"}.`);
+}
+
+/** Change a user's plan (BP §5.2 user detail). */
+export async function assignPlanAction(userId: string, planId: string, grantCredits: boolean): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const loaded = await loadTarget(ctx, userId, "adjust_credits");
+  if ("error" in loaded) return fail(loaded.error ?? "Not allowed.");
+  if (planId === "") {
+    await endPlan(userId);
+    await recordAudit({ actor: auditActor(ctx), action: "plan.ended_by_admin", targetType: "user", targetId: userId, ...(await getRequestMeta()) });
+    return ok(undefined, "Plan ended.");
+  }
+  if (!uuid.safeParse(planId).success) return fail("Unknown plan.");
+  try {
+    await assignPlan(userId, planId, ctx.user.id, Boolean(grantCredits));
+  } catch (error) {
+    if (error instanceof PlanError) return fail(error.message);
+    throw error;
+  }
+  await recordAudit({ actor: auditActor(ctx), action: "plan.assigned_by_admin", targetType: "user", targetId: userId, diff: { planId, grantCredits }, ...(await getRequestMeta()) });
+  return ok(undefined, "Plan changed.");
 }
