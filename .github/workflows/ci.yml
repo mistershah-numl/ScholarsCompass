@@ -49,6 +49,13 @@ jobs:
         run: pnpm e2e
         env:
           E2E_PROD: "1"
+      - name: Show what the page looked like when an E2E test failed
+        if: failure()
+        run: |
+          find test-results -name 'error-context.md' 2>/dev/null | while read -r f; do
+            body=$(head -c 3500 "$f" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::warning title=E2E page snapshot ($(basename "$(dirname "$f")"))::$body"
+          done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
