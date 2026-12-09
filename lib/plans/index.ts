@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from "d
 import { adjustCredits, getBalances } from "@/lib/credits";
 import { parseCreditSettings } from "@/lib/credits/settings";
 import { db, type Database } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { creditLedger, paymentRequests, plans, receivingAccounts, researchRuns, userPlans, users } from "@/lib/db/schema";
 import { notify, notifyAdmins } from "@/lib/notifications";
 import { readSettingsFresh } from "@/lib/settings";
@@ -90,7 +91,7 @@ export async function ensureDefaultPlan(userId: string): Promise<void> {
     });
   } catch (error) {
     // A concurrent call already granted it (unique ledger index).
-    if ((error as { code?: string }).code !== "23505") throw error;
+    if (!isUniqueViolation(error)) throw error;
   }
 }
 
@@ -127,7 +128,7 @@ export async function startPayment(userId: string, planId: string): Promise<Paym
       const [row] = await db.insert(paymentRequests).values({ userId, planId, reference: paymentReference(), amountExpected: plan.priceAmount, currency: plan.currency }).returning();
       return row;
     } catch (error) {
-      if ((error as { code?: string }).code !== "23505") throw error;
+      if (!isUniqueViolation(error)) throw error;
     }
   }
   throw new PlanError("Could not create a payment reference. Try again.");
