@@ -64,7 +64,7 @@ jobs:
       - name: Validate docker-compose.yml with placeholder values
         run: |
           cp .env.compose.example .env
-          sed -i 's/^\(POSTGRES_PASSWORD\|MINIO_ROOT_USER\|MINIO_ROOT_PASSWORD\|AUTH_SECRET\|KEY_ENCRYPTION_SECRET\|SETUP_TOKEN\|LATEX_WORKER_SECRET\)=$/\1=ci-placeholder/' .env
+          sed -i 's/^\(POSTGRES_PASSWORD\|MINIO_ROOT_USER\|MINIO_ROOT_PASSWORD\|AUTH_SECRET\|KEY_ENCRYPTION_SECRET\|SETUP_TOKEN\|LATEX_WORKER_SECRET\|FETCH_WORKER_SECRET\|INNGEST_EVENT_KEY\|INNGEST_SIGNING_KEY\)=$/\1=ci-placeholder/' .env
           docker compose config --quiet
           docker compose --profile https config --quiet
 
