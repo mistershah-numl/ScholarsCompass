@@ -3,7 +3,8 @@ import { logger } from "@/lib/logger";
 import { repairVersion } from "@/lib/cv/ai";
 import { compileVersion } from "@/lib/cv";
 import { processDocument, sweepStaleDocuments } from "@/lib/documents/process";
-import { runPlanExpiry } from "@/lib/plans";
+import { buildExport } from "@/lib/account/export-zip";
+import { runDaily, runHourly } from "@/lib/automation/schedule";
 import { advanceMailboxSync, connectionsDueForSync, requestSync, sweepStaleSyncs } from "@/lib/mailbox/sync";
 import { recheckSavedOpportunities } from "@/lib/opportunities/link-check";
 import { reverifySavedProfessors } from "@/lib/professors/recheck";
@@ -132,7 +133,15 @@ export const cvRepair = inngest.createFunction(
   },
 );
 
-/** SPEC §M.2: plan expiry warnings (7 days, 1 day) and expiry, daily. */
-export const dailyPlanExpiry = inngest.createFunction({ id: "daily-plan-expiry", triggers: [{ cron: "TZ=UTC 30 4 * * *" }], retries: 1 }, async ({ step }) => step.run("expire", () => runPlanExpiry()));
+/** SPEC §N.2, §N.4: reminders at 08:00 local time and auto-recommendation slots, hourly. */
+export const hourlyAutomation = inngest.createFunction({ id: "hourly-automation", triggers: [{ cron: "TZ=UTC 5 * * * *" }], retries: 1 }, async ({ step }) => step.run("hourly", () => runHourly()));
 
-export const functions = [dailyPlanExpiry, cvCompile, cvRepair, documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];
+/** Retention, alerts and plan expiry (SPEC §M.2, §N.3; BP §5.4, §5.8), daily. */
+export const dailyMaintenance = inngest.createFunction({ id: "daily-maintenance", triggers: [{ cron: "TZ=UTC 30 3 * * *" }], retries: 1 }, async ({ step }) => step.run("daily", () => runDaily()));
+
+/** SPEC §O.3: build a data export ZIP. */
+export const dataExport = inngest.createFunction({ id: "data-export", triggers: [{ event: EVENTS.dataExport }], retries: 1, concurrency: { limit: 2 } }, async ({ event, step }) => {
+  await step.run("build", () => buildExport(String((event.data as { exportId?: string }).exportId ?? "")));
+});
+
+export const functions = [hourlyAutomation, dailyMaintenance, dataExport, cvCompile, cvRepair, documentProcess, researchRun, weeklyProfessorReverify, weeklyOpportunityRecheck, staleRunSweeper, mailboxSync, dailyMailboxSync];

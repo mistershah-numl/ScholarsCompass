@@ -2,6 +2,7 @@ import { Bell } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { pendingPaymentCount } from "@/lib/plans";
 import { ViewAsBanner } from "@/components/admin/view-as-banner";
+import { CommandPalette } from "@/components/search/command-palette";
 import Link from "next/link";
 import { SiteBrand } from "@/components/site-brand";
 import { AppSidebar, MobileNav, type NavSection } from "@/components/shell/app-sidebar";
@@ -99,6 +100,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           <MobileNav sections={sections} brand={brand} footer={footer} />
           <div className="md:hidden">{brand}</div>
           <div className="ml-auto flex items-center gap-1">
+            <CommandPalette isAdmin={ctx.isAdmin} />
             <Link
               href="/dashboard/notifications"
               aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}

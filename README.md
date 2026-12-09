@@ -3,8 +3,24 @@
 Discover academic opportunities, track applications and professor outreach, and tailor your CV with AI.
 You deploy it, open the site, and finish setup in the browser by pasting your own API keys.
 
-> **Project status:** early build. Phases 0–1 are complete: setup wizard, accounts with two-factor
-> authentication, roles, and access modes. AI features come next. See `docs/PLAN.md`.
+> **Project status:** feature-complete (Phases 0–12, see `docs/PLAN.md`). How to use it: `docs/USER_GUIDE.md`.
+> How to run and maintain it: `docs/RUNBOOK.md`.
+
+**What it does**
+
+- Grounded AI discovery of programs, scholarships, funded positions and supervisors (facts quoted from official
+  pages; emails never guessed), a shared catalog, and an applications board with deadlines and a calendar feed.
+- Professor outreach: email drafting, Mark sent, follow-ups, and read-only Gmail/Outlook import with reply and
+  bounce detection.
+- Contextual AI chat with Apply-to-confirm tools, an AI Coach, Copy context, and global search (Ctrl+K).
+- Documents with text extraction and OCR; projects with bidirectional links; LaTeX CVs with immutable versions,
+  tailoring with a fact check, compile/repair/diff; statements; a 50/50 application workspace.
+- Credits, plans and manual payments with idempotent admin approval; your own API keys work too.
+- A full admin console: overview, user 360 and read-only "view as", AI logs, payments, catalog, system health,
+  audit log. Reminders, auto-recommendations, retention and backups run on a schedule.
+
+**What it doesn't do:** send email for you (you send it; Mark sent records it), take card payments (manual
+transfers are approved by an admin), or ship with sample data (you create plans, prices and receiving accounts).
 
 There are two ways to run it:
 
@@ -150,7 +166,9 @@ This starts the following services:
 | `fetch` | Headless browser that renders official pages needing JavaScript. It refuses private addresses. |
 | `inngest` | Self-hosted Inngest server: durable research runs and weekly re-checks |
 | `migrate` | Applies database migrations, then exits |
-| `app` | The website, on `127.0.0.1:3000` |
+| `backup` | Nightly `pg_dump` (02:00 UTC) into the bucket under `backups/`, 14 days kept |
+| `app` | The website, on `127.0.0.1:3000`. Without Inngest it also runs reminders, auto-recommendations, retention and plan expiry on a timer |
+| `ops` (profile `ops`) | Runs operator commands on demand, e.g. `docker compose --profile ops run --rm ops pnpm admin:reset-2fa you@example.com` |
 
 To serve the site publicly with automatic HTTPS:
 
@@ -181,9 +199,9 @@ are.
 
 ## Recovery
 
-Run these from the project folder with the production `.env` loaded. For Docker, use
-`docker compose exec app ...`, which arrives with the Phase 11 ops image. Every `admin:*` command is recorded in
-the audit log.
+Run these from the project folder with the production `.env` loaded. With Docker, prefix them with
+`docker compose --profile ops run --rm ops` (for example `docker compose --profile ops run --rm ops pnpm admin:reset-2fa you@example.com`).
+Every `admin:*` command is recorded in the audit log. Step-by-step procedures are in `docs/RUNBOOK.md`.
 
 | Problem | Command |
 |---|---|
@@ -193,8 +211,8 @@ the audit log.
 | Need to rerun the setup wizard | `pnpm admin:reset-setup`. Existing accounts are kept. |
 | Back up the database now | `pnpm db:backup`. Needs `pg_dump`. Writes to your bucket, or to `./backups`. |
 
-- **Database:** Neon keeps point-in-time history, so use **Restore** in the Neon console first. A nightly compose
-  backup arrives in Phase 11.
+- **Database:** Neon keeps point-in-time history, so use **Restore** in the Neon console first. The Docker stack
+  makes a nightly backup into the bucket; restoring is described in `docs/RUNBOOK.md`.
 - **Lost `KEY_ENCRYPTION_SECRET`:** stored API keys cannot be decrypted. Re-enter them after setting a new secret.
 
 ### Rotating the encryption key
@@ -206,6 +224,6 @@ Rotate if `KEY_ENCRYPTION_SECRET` may have leaked. Run the command with the new 
    with commas.
 3. Put the new secret in `KEY_ENCRYPTION_SECRET` and set `KEY_ENCRYPTION_KEY_VERSION=2` (one higher than
    before).
-4. Deploy, then run `pnpm keys:rotate-master`. It re-encrypts every API key, 2FA secret and settings secret with
-   the new key, then prints counts.
+4. Deploy, then run `pnpm keys:rotate-master` (or press **Rotate master key** in Admin → System). It re-encrypts
+   every API key, 2FA secret, mailbox token and settings secret with the new key, then prints counts.
 5. Once it reports 0 failures, remove `KEY_ENCRYPTION_PREVIOUS`.

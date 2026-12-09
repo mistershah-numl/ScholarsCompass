@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Deadlines" };
 
 const GROUP_LABELS: Record<DeadlineGroup, string> = { overdue: "Overdue", week: "This week", month: "This month", later: "Later" };
-const KIND_LABELS = { opportunity: "Application", personal: "Personal", interview: "Interview", follow_up: "Follow-up" } as const;
+const KIND_LABELS = { opportunity: "Application", personal: "Personal", interview: "Interview", follow_up: "Follow-up", plan: "Plan" } as const;
 
 export default async function DeadlinesPage({ searchParams }: PageProps<"/dashboard/deadlines">) {
   const ctx = await requireUser({ next: "/dashboard/deadlines" });
   const sp = await searchParams;
   const view = sp.view === "month" ? "month" : "list";
-  const kind = typeof sp.kind === "string" && ["opportunity", "personal", "interview", "follow_up"].includes(sp.kind) ? sp.kind : "";
+  const kind = typeof sp.kind === "string" && ["opportunity", "personal", "interview", "follow_up", "plan"].includes(sp.kind) ? sp.kind : "";
   const showDone = sp.done === "1";
   const [items, feed, profile] = await Promise.all([listDeadlines(ctx.user.id, { includeDone: showDone }), hasCalendarFeed(ctx.user.id), getProfile(ctx.user.id)]);
   const tz = profile.timezone ?? "UTC";
@@ -49,7 +49,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<"/dashbo
           </Link>
         </nav>
         <span className="mx-2 h-5 w-px bg-border" aria-hidden="true" />
-        {(["", "opportunity", "personal", "interview", "follow_up"] as const).map((k) => (
+        {(["", "opportunity", "personal", "interview", "follow_up", "plan"] as const).map((k) => (
           <Link key={k || "all"} href={link({ kind: k })} aria-current={kind === k ? "true" : undefined} className={cn("rounded-full border px-3 py-1", kind === k ? "border-primary bg-primary/5" : "text-muted-foreground")}>
             {k ? KIND_LABELS[k] : "All"}
           </Link>

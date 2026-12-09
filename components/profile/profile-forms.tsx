@@ -3,7 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Controller, useFieldArray, type FieldError } from "react-hook-form";
 import { Field, fieldAria } from "@/components/forms/field";
 import { FormAlert } from "@/components/forms/form-alert";
@@ -15,6 +15,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/forms/result";
 import { useActionForm } from "@/lib/forms/use-action-form";
+import { lookupPublicationsAction } from "@/app/dashboard/profile/actions";
 import {
   CURRENT_STATUSES,
   CURRENT_STATUS_LABELS,
@@ -590,6 +591,10 @@ export function BackgroundForm({ defaults, action }: { defaults: BackgroundInput
           );
         })}
       </ListSection>
+      <PublicationLookup
+        existing={(form.watch("publications") ?? []).map((p) => (p.title ?? "").toLowerCase())}
+        onAdd={(list) => list.forEach((p) => pubs.append({ type: p.type as never, title: p.title, authors: p.authors, venue: p.venue, year: p.year, url: p.url, status: p.status as never }))}
+      />
       <ListSection
         title="Publications"
         onAdd={() => pubs.append({ type: "conference", title: "", authors: "", venue: "", year: "", url: "", status: "published" })}
@@ -667,5 +672,86 @@ export function BackgroundForm({ defaults, action }: { defaults: BackgroundInput
         <SubmitButton pending={pending}>Save</SubmitButton>
       </div>
     </form>
+  );
+}
+
+/** Import publications from ORCID or a DOI; the user picks which to add, then saves the form (SPEC §D.2). */
+function PublicationLookup({ existing, onAdd }: { existing: string[]; onAdd: (list: { type: string; title: string; authors: string; venue: string; year: string; url: string; status: string }[]) => void }) {
+  const [value, setValue] = useState("");
+  const [found, setFound] = useState<{ type: string; title: string; authors: string; venue: string; year: string; url: string; status: string }[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const look = (source: "orcid" | "doi") =>
+    start(async () => {
+      setError(null);
+      const r = await lookupPublicationsAction(source, value);
+      if (!r.ok) {
+        setFound(null);
+        return setError(r.error);
+      }
+      const fresh = r.data.filter((p) => !existing.includes(p.title.toLowerCase()));
+      setFound(fresh);
+      setPicked(new Set(fresh.map((_, i) => i)));
+      if (!fresh.length) setError("Everything found is already in your list.");
+    });
+  return (
+    <div className="grid gap-2 rounded-lg border p-3 text-sm">
+      <label htmlFor="pub-lookup" className="font-medium">
+        Import publications
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Input id="pub-lookup" value={value} onChange={(e) => setValue(e.target.value)} placeholder="ORCID iD or DOI" className="max-w-xs" />
+        <Button type="button" variant="outline" disabled={pending || !value.trim()} onClick={() => look("orcid")}>
+          From ORCID
+        </Button>
+        <Button type="button" variant="outline" disabled={pending || !value.trim()} onClick={() => look("doi")}>
+          From DOI
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {found?.length ? (
+        <div className="grid gap-1">
+          {found.map((p, i) => (
+            <label key={i} className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1 accent-[var(--primary)]"
+                checked={picked.has(i)}
+                onChange={(e) => {
+                  const next = new Set(picked);
+                  if (e.target.checked) next.add(i);
+                  else next.delete(i);
+                  setPicked(next);
+                }}
+              />
+              <span>
+                {p.title}
+                <span className="block text-xs text-muted-foreground">{[p.venue, p.year].filter(Boolean).join(" · ")}</span>
+              </span>
+            </label>
+          ))}
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!picked.size}
+              onClick={() => {
+                onAdd(found.filter((_, i) => picked.has(i)));
+                setFound(null);
+                setValue("");
+              }}
+            >
+              Add {picked.size} to the list below
+            </Button>
+            <span className="ml-2 text-xs text-muted-foreground">Then save the form.</span>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

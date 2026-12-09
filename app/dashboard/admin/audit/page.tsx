@@ -3,6 +3,7 @@ import { AuditTable } from "@/components/admin/audit-table";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireAdmin } from "@/lib/auth/guards";
+import { AuditRetentionForm } from "./retention-form";
 import { parseAuditFilter } from "@/lib/audit/filters";
 import { listAudit } from "@/lib/audit/query";
 
@@ -10,7 +11,7 @@ export const metadata = { title: "Audit log · Admin" };
 const PAGE = 50;
 
 export default async function AuditPage({ searchParams }: PageProps<"/dashboard/admin/audit">) {
-  await requireAdmin({ next: "/dashboard/admin/audit" });
+  const ctx = await requireAdmin({ next: "/dashboard/admin/audit" });
   const sp = await searchParams;
   const { filter, raw } = parseAuditFilter((n) => sp[n]);
   const pageParam = Array.isArray(sp.page) ? sp.page[0] : sp.page;
@@ -30,7 +31,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/dashboard/
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Audit log</h1>
           <p className="text-sm text-muted-foreground">
             Every administrative and security event. Entries cannot be edited or deleted. {total} matching.
+            {ctx.settings.auditRetentionDays ? ` Kept for ${ctx.settings.auditRetentionDays} days.` : " Kept forever."}
           </p>
+          {ctx.isOwner ? <AuditRetentionForm days={ctx.settings.auditRetentionDays} /> : null}
         </div>
         <a href={`/dashboard/admin/audit/export?${query({})}`} className={buttonVariants({ variant: "outline" })}>
           Export CSV

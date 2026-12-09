@@ -28,6 +28,8 @@ export const aiSettingsSchema = z.object({
   byokModels: z.partialRecord(z.enum(AI_PROVIDERS), z.array(z.string().min(1).max(200)).max(50)).default({}),
   /** Month ("YYYY-MM") for which the budget alert was already sent. */
   budgetAlertMonth: z.string().nullable().default(null),
+  /** Month for which the 80% budget warning was already sent. */
+  budgetWarnMonth: z.string().nullable().default(null),
 });
 
 export type AiSettings = z.infer<typeof aiSettingsSchema>;

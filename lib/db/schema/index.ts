@@ -18,3 +18,4 @@ export * from "./documents";
 export * from "./projects";
 export * from "./plans";
 export * from "./admin";
+export * from "./automation";

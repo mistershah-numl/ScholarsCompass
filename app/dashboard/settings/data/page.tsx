@@ -6,12 +6,15 @@ import { requireUser } from "@/lib/auth/guards";
 import { isTotpEnabled } from "@/lib/auth/service";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { DeleteAccountForm } from "../settings-forms";
+import { DeleteAccountForm, ExportZipButton } from "../settings-forms";
+import { listExports } from "@/lib/account/export-zip";
+import { isStorageConfigured } from "@/lib/storage";
 
 export const metadata = { title: "Data and privacy · Settings" };
 
 export default async function DataSettingsPage() {
   const ctx = await requireUser({ next: "/dashboard/settings/data" });
+  const exports = await listExports(ctx.user.id);
   const [[me], totp] = await Promise.all([
     db.select({ hasPassword: sql<boolean>`${users.passwordHash} is not null` }).from(users).where(eq(users.id, ctx.user.id)),
     isTotpEnabled(ctx.user.id),
@@ -37,12 +40,40 @@ export default async function DataSettingsPage() {
           <CardTitle>
             <h2>Export my data</h2>
           </CardTitle>
-          <CardDescription>A JSON file with your account, profile, key metadata, AI usage, notifications and activity. Key values and passwords are never included.</CardDescription>
+          <CardDescription>Everything you own: account, profile, tracking, outreach, drafts, projects, CVs, statements, chats, documents, credits, payments and activity. Key values, passwords and mailbox tokens are never included.</CardDescription>
         </CardHeader>
         <CardContent>
-          <a href="/dashboard/settings/data/export" className={buttonVariants({ variant: "outline" })} download>
-            Download my data
-          </a>
+          <div className="grid gap-4">
+            <div>
+              <a href="/dashboard/settings/data/export" className={buttonVariants({ variant: "outline" })} download>
+                Download my data (JSON)
+              </a>
+            </div>
+            {isStorageConfigured() ? (
+              <div className="grid gap-2">
+                <p className="text-sm text-muted-foreground">Or a ZIP with the JSON plus every uploaded file and compiled CV, built in the background and kept for 24 hours.</p>
+                <ExportZipButton />
+                {exports.length ? (
+                  <ul className="grid gap-1 text-sm">
+                    {exports.map((x) => (
+                      <li key={x.id}>
+                        {x.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC ·{" "}
+                        {x.status === "ready" && x.storageKey && x.expiresAt && x.expiresAt > new Date() ? (
+                          <a href={`/api/account/exports/${x.id}`} className="underline underline-offset-4">
+                            Download ZIP
+                          </a>
+                        ) : x.status === "ready" ? (
+                          "expired"
+                        ) : (
+                          x.status
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
       <Card className="border-destructive/40">

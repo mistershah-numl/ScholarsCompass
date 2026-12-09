@@ -31,6 +31,12 @@ export type ProfilePreferences = {
   emailNotifications?: boolean;
   theme?: "system" | "light" | "dark";
   sidebarCollapsed?: boolean;
+  /** Auto-recommendations (SPEC §N.4). */
+  autoRecommendationKinds?: "opportunities" | "professors" | "both";
+  autoRecommendationSlots?: "morning" | "evening" | "both";
+  autoRecommendationHint?: string;
+  /** Why auto-recommendations paused itself; cleared when the user resumes. */
+  autoRecommendationsPaused?: string | null;
   /** Application workspace divider, percent of the left pane (SPEC §L.1). */
   workspaceSplit?: number;
 };

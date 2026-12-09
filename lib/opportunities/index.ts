@@ -345,7 +345,7 @@ export function formToData(form: OpportunityFormData): { data: OpportunityData; 
 }
 
 /** A private item added by hand (SPEC §F.9). Re-adding the same one returns the existing record. */
-export async function createPrivateOpportunity(userId: string, form: OpportunityFormData): Promise<{ id: string; existed: boolean }> {
+export async function createPrivateOpportunity(userId: string, form: OpportunityFormData, opts: { via?: "user" | "import" } = {}): Promise<{ id: string; existed: boolean }> {
   const { data, deadlines } = formToData(form);
   const keys = keysFor(data);
   const [existing] = await db
@@ -357,7 +357,7 @@ export async function createPrivateOpportunity(userId: string, form: Opportunity
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(opportunities)
-      .values({ ...data, ...keys, createdVia: "user", createdBy: userId, visibility: "private", verificationStatus: "unverified" })
+      .values({ ...data, ...keys, createdVia: opts.via ?? "user", createdBy: userId, visibility: "private", verificationStatus: "unverified" })
       .returning({ id: opportunities.id });
     await replaceDeadlines(tx as unknown as typeof db, row.id, deadlines);
     return row.id;
@@ -637,3 +637,8 @@ export async function findCatalogByKeys(dedupKeys: string[], urlKeys: string[]) 
 
 export const isClosedStatus = (s: ApplicationStatus) => (CLOSED_STATUSES as readonly string[]).includes(s);
 
+
+/** The dedup keys of a form, for imports (SPEC §O.2). */
+export function formKeys(form: OpportunityFormData) {
+  return keysFor(formToData(form).data);
+}

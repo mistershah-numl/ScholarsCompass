@@ -432,3 +432,40 @@ Routine technical choices made during the build, with reasons. Newest last.
      Phase 5b added them); `MICROSOFT_SECRET_CONTEXT` moved to the dependency-free constants so the CLI script can
      import it.
 
+## Phase 11 — Automation and hardening
+
+116. **Scheduling has one entry point** (`lib/automation/schedule.ts`: `runHourly`, `runDaily`, sweeps), called by
+     Inngest crons or, without Inngest, by an in-process timer started from `instrumentation.ts`. Each task takes a
+     Postgres advisory lock so several app instances never run it twice. Inside the timer `after()` is unavailable,
+     so dispatch falls back to detached promises.
+117. **Reminders** run hourly and fire for users whose local hour is 08; every (user, item, offset) is recorded in
+     `reminder_sends` with a unique index, so retries never repeat a reminder. Email copies are batched into one
+     message per user per day.
+118. **Auto-recommendations** claim a (user, local date, slot) row first (unique), then check feature flags, the
+     plan allowance (own keys are exempt), the daily credit cap, and start one quick run. Because a user can have
+     only one active run, "both" alternates: opportunities in the morning, professors in the evening. Seven
+     finished runs in a row with no results, a credit failure or a key failure pause them with a notification.
+119. **Retention** is daily and only deletes what the policy says: AI bodies (per setting), notifications (90 d),
+     expired sessions, old rate-limit counters, unsubmitted payment drafts (30 d), export files (24 h), and audit
+     events only when the owner set a period (minimum 90 days), through the trigger's purge flag.
+120. **Data export ZIP** is built in the background (JSON of every owned record, every file version, every CV PDF,
+     a README), stored under the user's prefix, and downloadable for 24 hours through fresh 5-minute links.
+121. **Global search** queries only the user's own records (plus users and catalog items for admins) with substring
+     and `pg_trgm` similarity; pages and quick actions are matched client-side.
+122. **CSV import** validates each row with the hand-add schema, links rows that match the catalog or the user's
+     own items instead of duplicating them, creates the rest as private `import` records (unverified, no page
+     fetched), and adds notes only to newly saved items so existing tracking is never overwritten.
+123. **Publication import** reads the public ORCID works list or Crossref by DOI through the SSRF-guarded fetcher;
+     the user picks what to add and saves the form.
+124. **Backups (Docker):** a `backup` service (Postgres 17 client + MinIO client, internal network only) dumps
+     nightly into the bucket and prunes after 14 days. An `ops` profile service runs operator commands.
+125. **IDOR suite** (`tests/integration/idor.test.ts`) calls every owned-resource service as another user with the
+     owner's ids: opportunities, tracking, professors, outreach notes, drafts, documents, projects, links, CVs,
+     statements, chats, API keys, payments, exports and mailboxes.
+
+## Phase 12 — Handover
+
+126. Operator documentation is `docs/RUNBOOK.md` (daily checks, schedules, backup/restore, recovery, secret
+     rotation, providers, support, upgrades); user documentation is `docs/USER_GUIDE.md`. Screenshots are not
+     committed: the UI changes faster than images can be kept current.
+

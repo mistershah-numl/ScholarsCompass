@@ -178,6 +178,9 @@ export const notificationPrefsSchema = z.object({
   emailNotifications: z.boolean(),
   autoRecommendations: z.boolean(),
   autoRecommendationDailyCredits: z.coerce.number().min(0, "Cannot be negative").max(100, "At most 100"),
+  autoRecommendationKinds: z.enum(["opportunities", "professors", "both"]).default("both"),
+  autoRecommendationSlots: z.enum(["morning", "evening", "both"]).default("both"),
+  autoRecommendationHint: z.string().trim().max(300).default(""),
 });
 export type NotificationPrefsInput = z.input<typeof notificationPrefsSchema>;
 

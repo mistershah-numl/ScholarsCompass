@@ -58,6 +58,8 @@ export const appSettings = pgTable(
     ai: jsonb("ai").$type<Record<string, unknown>>().notNull().default({}),
     /** Credit costs and plan rules (SPEC §M), parsed by `parseCreditSettings`. */
     credits: jsonb("credits").$type<Record<string, unknown>>().notNull().default({}),
+    /** Owner-set audit retention in days; null keeps audit events forever (BP §5.8). */
+    auditRetentionDays: integer("audit_retention_days"),
     /** Upload limits (SPEC §J.1), parsed by `parseDocumentSettings`. */
     documents: jsonb("documents").$type<Record<string, unknown>>().notNull().default({}),
     /** Privacy/terms page inputs (BP §9). Parsed by lib/legal. */

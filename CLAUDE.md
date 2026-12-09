@@ -7,12 +7,12 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phases 0–10 done** (5b–10: DB and E2E tests written, not yet run — database credentials pending) (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+- **Phases 0–12 done** (5b–11: DB and E2E tests written, not yet run — database credentials pending) (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
   applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
-  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace; plans and manual payments; God's Eye admin with impersonation). See PLAN.md.
-- **Next: Phase 11** (automation and hardening).
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0013.
+  Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace; plans and manual payments; God's Eye admin with impersonation; automation, search, import, backups; handover docs). See PLAN.md.
+- **Next:** fix `.env` database credentials, migrate, run DB + E2E suites, push. Ops: `docs/RUNBOOK.md`.
+- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0014.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
@@ -101,6 +101,9 @@ is committed.
 - **Admin console:** stats in `lib/admin/stats.ts`, system checks in `lib/admin/system.ts`, AI logs in
   `lib/admin/ai-logs.ts`. Impersonation: `lib/admin/impersonation.ts` + `ctx.impersonator` from `requireUser`; always
   record audits with `auditActor(ctx)` so view-as actions land under the admin.
+- **Automation:** `lib/automation` (`schedule.ts` is the only entry point for scheduled work; reminders,
+  recommendations, maintenance). Background work outside a request uses dispatch's `later()`.
+- **Search and import:** `lib/search` (Ctrl+K), `lib/import` (CSV), `lib/profile/publications-import.ts`.
 - **Outbound HTTP:** only through `lib/net/safe-fetch.ts` / `createPageReader()` (SSRF guard, robots, throttle).
 - **Notifications:** `notify` / `notifyAdmins` in `lib/notifications`; bell in the dashboard header.
 - **Workers:** `workers/latex` (sandboxed latexmk over HTTP) and `workers/fetch` (headless Chromium for JS pages,

@@ -1,5 +1,8 @@
 "use server";
 
+import { requestExport } from "@/lib/account/export-zip";
+import { enqueueDataExport } from "@/lib/jobs/dispatch";
+
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { AccountActionError, createEmailChangeToken, deleteUserAccount } from "@/lib/account";
@@ -79,8 +82,20 @@ export async function saveNotificationPrefsAction(input: unknown): Promise<Actio
   const ctx = await requireUser({ next: "/dashboard/settings/notifications" });
   const parsed = notificationPrefsSchema.safeParse(input);
   if (!parsed.success) return fail(CHECK, zodFieldErrors(parsed.error.issues));
-  await savePreferences(ctx.user.id, parsed.data);
+  // Saving with recommendations on also resumes them after an automatic pause.
+  await savePreferences(ctx.user.id, { ...parsed.data, ...(parsed.data.autoRecommendations ? { autoRecommendationsPaused: null } : {}) });
   return ok(undefined, "Notification settings saved.");
+}
+
+/** Build a ZIP of everything (SPEC §O.3); the user is notified when it's ready. */
+export async function requestDataExportAction(): Promise<ActionResult> {
+  const ctx = await requireUser({ next: "/dashboard/settings/data" });
+  const limit = await rateLimit("export-zip", ctx.user.id, { limit: 3, windowSeconds: 86_400 });
+  if (!limit.ok) return fail(retryMessage(limit));
+  const r = await requestExport(ctx.user.id);
+  if ("error" in r) return fail(r.error);
+  await enqueueDataExport(r.id);
+  return ok(undefined, "Building your export. You'll get a notification when it's ready.");
 }
 
 export async function saveAppearanceAction(input: unknown): Promise<ActionResult> {

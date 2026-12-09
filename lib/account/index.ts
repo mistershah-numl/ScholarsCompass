@@ -106,6 +106,7 @@ export async function exportUserData(userId: string) {
     sessions: userSessions,
     activity: audit,
     documents: { note: "File contents are not in this export; download them from Documents.", items: docs },
+    ...(await ownedRecords(userId)),
     mailboxes: mailboxes.map((m) => ({ ...m, threads: mailThreads.filter((t) => t.connectionId === m.id) })),
   };
 }
@@ -129,4 +130,51 @@ export async function deleteUserAccount(userId: string): Promise<{ files: number
   }
   await db.delete(users).where(eq(users.id, userId));
   return { files };
+}
+
+/** Every other record the user owns, for "Export my data" (SPEC §O.3). Storage keys and secrets are left out. */
+async function ownedRecords(userId: string) {
+  const s = await import("@/lib/db/schema");
+  const { eq: e, inArray: inA } = await import("drizzle-orm");
+  const [saved, personal, outreachRows, drafts, projects, links, cvLines, versions, stmts, threads, ledger, payments, plansHeld] = await Promise.all([
+    db.select().from(s.savedOpportunities).where(e(s.savedOpportunities.userId, userId)),
+    db.select().from(s.personalDeadlines).where(e(s.personalDeadlines.userId, userId)),
+    db.select().from(s.outreach).where(e(s.outreach.userId, userId)),
+    db.select().from(s.emailDrafts).where(e(s.emailDrafts.userId, userId)),
+    db.select().from(s.projects).where(e(s.projects.userId, userId)),
+    db.select().from(s.entityLinks).where(e(s.entityLinks.userId, userId)),
+    db.select({ id: s.cvs.id, name: s.cvs.name, isBase: s.cvs.isBase, createdAt: s.cvs.createdAt }).from(s.cvs).where(e(s.cvs.userId, userId)),
+    db.select({ id: s.cvVersions.id, cvId: s.cvVersions.cvId, number: s.cvVersions.number, name: s.cvVersions.name, origin: s.cvVersions.origin, source: s.cvVersions.source, compileStatus: s.cvVersions.compileStatus, pages: s.cvVersions.pages, createdAt: s.cvVersions.createdAt }).from(s.cvVersions).where(e(s.cvVersions.userId, userId)),
+    db.select().from(s.statements).where(e(s.statements.userId, userId)),
+    db.select().from(s.chatThreads).where(e(s.chatThreads.userId, userId)),
+    db.select().from(s.creditLedger).where(e(s.creditLedger.userId, userId)),
+    db.select({ id: s.paymentRequests.id, reference: s.paymentRequests.reference, status: s.paymentRequests.status, amountExpected: s.paymentRequests.amountExpected, currency: s.paymentRequests.currency, amountPaid: s.paymentRequests.amountPaid, transactionId: s.paymentRequests.transactionId, paidOn: s.paymentRequests.paidOn, createdAt: s.paymentRequests.createdAt }).from(s.paymentRequests).where(e(s.paymentRequests.userId, userId)),
+    db.select().from(s.userPlans).where(e(s.userPlans.userId, userId)),
+  ]);
+  const outreachIds = outreachRows.map((o) => o.id);
+  const stmtIds = stmts.map((x) => x.id);
+  const threadIds = threads.map((t) => t.id);
+  const [events, stmtVersions, messages, ownProfessors, ownOpportunities] = await Promise.all([
+    outreachIds.length ? db.select().from(s.outreachEvents).where(inA(s.outreachEvents.outreachId, outreachIds)) : Promise.resolve([]),
+    stmtIds.length ? db.select().from(s.statementVersions).where(inA(s.statementVersions.statementId, stmtIds)) : Promise.resolve([]),
+    threadIds.length ? db.select().from(s.chatMessages).where(inA(s.chatMessages.threadId, threadIds)) : Promise.resolve([]),
+    db.select().from(s.professors).where(e(s.professors.createdBy, userId)),
+    db.select().from(s.opportunities).where(e(s.opportunities.createdBy, userId)),
+  ]);
+  return {
+    savedOpportunities: saved,
+    personalDeadlines: personal,
+    addedOpportunities: ownOpportunities,
+    addedProfessors: ownProfessors,
+    outreach: outreachRows.map((o) => ({ ...o, events: events.filter((ev) => ev.outreachId === o.id) })),
+    emailDrafts: drafts,
+    projects,
+    links,
+    cvs: cvLines.map((c) => ({ ...c, versions: versions.filter((v) => v.cvId === c.id) })),
+    statements: stmts.map((x) => ({ ...x, versions: stmtVersions.filter((v) => v.statementId === x.id) })),
+    chats: threads.map((t) => ({ ...t, messages: messages.filter((m) => m.threadId === t.id) })),
+    creditLedger: ledger,
+    payments,
+    plans: plansHeld,
+  };
 }

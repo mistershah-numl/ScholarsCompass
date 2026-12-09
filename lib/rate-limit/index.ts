@@ -35,6 +35,8 @@ export const LIMITS = {
   forceOcr: { limit: 20, windowSeconds: 60 * 60 },
   /** SPEC §M.3: proof submission is rate-limited. */
   proof: { limit: 10, windowSeconds: 60 * 60 },
+  search: { limit: 600, windowSeconds: 60 * 60 },
+  import: { limit: 20, windowSeconds: 60 * 60 },
 } as const;
 
 async function upstash(key: string, windowSeconds: number): Promise<number> {

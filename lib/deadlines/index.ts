@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gte, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { calendarFeeds, deadlineMarks, opportunities, opportunityDeadlines, outreach, personalDeadlines, professors, savedOpportunities } from "@/lib/db/schema";
+import { calendarFeeds, deadlineMarks, opportunities, opportunityDeadlines, outreach, personalDeadlines, plans, professors, savedOpportunities, userPlans } from "@/lib/db/schema";
 import { CLOSED_STATUSES, type DeadlineKind } from "@/lib/opportunities/constants";
 
 /**
@@ -10,7 +10,7 @@ import { CLOSED_STATUSES, type DeadlineKind } from "@/lib/opportunities/constant
  * personal deadlines, interviews and professor follow-ups, with per-user done/snooze marks.
  */
 
-export type DeadlineItemKind = DeadlineKind | "follow_up";
+export type DeadlineItemKind = DeadlineKind | "follow_up" | "plan";
 
 export type DeadlineItem = {
   key: string;
@@ -27,7 +27,7 @@ export type DeadlineItem = {
 
 export async function listDeadlines(userId: string, options: { includeDone?: boolean; since?: Date } = {}): Promise<DeadlineItem[]> {
   const since = options.since ?? new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
-  const [oppRows, personal, marks, followUps] = await Promise.all([
+  const [oppRows, personal, marks, followUps, planEnds] = await Promise.all([
     db
       .select({
         id: opportunityDeadlines.id,
@@ -61,6 +61,12 @@ export async function listDeadlines(userId: string, options: { includeDone?: boo
       .from(outreach)
       .innerJoin(professors, eq(professors.id, outreach.professorId))
       .where(and(eq(outreach.userId, userId), eq(outreach.status, "contacted"), isNotNull(outreach.followUpAt), gte(outreach.followUpAt, since))),
+    // SPEC §N.1: plan expiry is a deadline too.
+    db
+      .select({ id: userPlans.id, endsAt: userPlans.endsAt, name: plans.name })
+      .from(userPlans)
+      .innerJoin(plans, eq(plans.id, userPlans.planId))
+      .where(and(eq(userPlans.userId, userId), isNull(userPlans.endedAt), isNotNull(userPlans.endsAt), gte(userPlans.endsAt, since))),
   ]);
   const markOf = new Map(marks.map((m) => [m.deadlineKey, m]));
   const items: DeadlineItem[] = [
@@ -94,6 +100,16 @@ export async function listDeadlines(userId: string, options: { includeDone?: boo
       url: null,
       personalId: null,
     })),
+    ...planEnds.map((p) => ({
+      key: `plan:${p.id}`,
+      kind: "plan" as const,
+      title: `${p.name} plan ends`,
+      subtitle: "Renew or choose another plan to keep your credits flowing",
+      dueAt: p.endsAt!,
+      href: "/dashboard/plans",
+      url: null,
+      personalId: null,
+    })),
   ].map((i) => {
     const m = markOf.get(i.key);
     return { ...i, doneAt: m?.doneAt ?? null, snoozedUntil: m?.snoozedUntil ?? null };
@@ -111,7 +127,7 @@ export function groupOf(item: Pick<DeadlineItem, "dueAt" | "snoozedUntil">, now:
   return "later";
 }
 
-const KEY_RE = /^(opportunity|personal|interview|follow_up):[0-9a-f-]{36}$/;
+const KEY_RE = /^(opportunity|personal|interview|follow_up|plan):[0-9a-f-]{36}$/;
 
 async function assertOwnsKey(userId: string, key: string): Promise<void> {
   if (!KEY_RE.test(key)) throw new Error("bad key");
@@ -122,6 +138,13 @@ async function assertOwnsKey(userId: string, key: string): Promise<void> {
       .from(opportunityDeadlines)
       .innerJoin(savedOpportunities, and(eq(savedOpportunities.opportunityId, opportunityDeadlines.opportunityId), eq(savedOpportunities.userId, userId)))
       .where(eq(opportunityDeadlines.id, id))
+      .limit(1);
+    if (!row) throw new Error("not yours");
+  } else if (kind === "plan") {
+    const [row] = await db
+      .select({ id: userPlans.id })
+      .from(userPlans)
+      .where(and(eq(userPlans.id, id), eq(userPlans.userId, userId)))
       .limit(1);
     if (!row) throw new Error("not yours");
   } else if (kind === "follow_up") {

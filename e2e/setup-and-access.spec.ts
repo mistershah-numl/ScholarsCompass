@@ -389,6 +389,25 @@ test("Phase 10: admin system and AI logs pages stay hidden from regular users", 
   await page.context().clearCookies({ name: "sc_view_as" });
 });
 
+test("Phase 11: search palette, spreadsheet import and automation settings", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/dashboard/, { timeout: 60_000 });
+  // Ctrl+K opens global search; pages and actions are offered before typing.
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("combobox")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("combobox").fill("project");
+  await expect(page.getByRole("option", { name: /New project/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Import page explains the format; nothing happens until a file is chosen.
+  await page.goto("/dashboard/import");
+  await expect(page.getByRole("heading", { name: "Import from a spreadsheet" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: /Choose a CSV file/ })).toBeVisible();
+  // Auto-recommendation options are on the notifications page.
+  await page.goto("/dashboard/settings/notifications");
+  await expect(page.getByLabel("Look for")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel("When (your time zone)")).toBeVisible();
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

@@ -20,4 +20,5 @@ export const EVENTS = {
   documentProcess: "documents/process.requested",
   cvCompile: "cv/compile.requested",
   cvRepair: "cv/repair.requested",
+  dataExport: "account/export.requested",
 } as const;

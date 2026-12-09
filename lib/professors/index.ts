@@ -447,7 +447,7 @@ async function verifyTypedEmails(emails: string[], profileUrl: string, readPage:
   });
 }
 
-export async function createPrivateProfessor(userId: string, form: ProfessorForm, readPage: ReadPage = createPageReader()): Promise<{ id: string; existed: boolean }> {
+export async function createPrivateProfessor(userId: string, form: ProfessorForm, readPage: ReadPage = createPageReader(), opts: { via?: "user" | "import" } = {}): Promise<{ id: string; existed: boolean }> {
   const data = formToProfessorData(form);
   const key = professorDedupKey(data.fullName, data.university);
   const [dupe] = await db
@@ -463,7 +463,7 @@ export async function createPrivateProfessor(userId: string, form: ProfessorForm
     const id = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(professors)
-        .values({ ...data, dedupKey: key, urlKey: urlKey(data.profileUrl), createdVia: "user", createdBy: userId, visibility: "private", verificationStatus: "unverified" })
+        .values({ ...data, dedupKey: key, urlKey: urlKey(data.profileUrl), createdVia: opts.via ?? "user", createdBy: userId, visibility: "private", verificationStatus: "unverified" })
         .returning({ id: professors.id });
       await writeEmails(tx as unknown as typeof db, row.id, emails, null);
       return row.id;

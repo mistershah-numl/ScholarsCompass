@@ -1,15 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { useTheme } from "next-themes";
 import { Field, fieldAria } from "@/components/forms/field";
 import { FormAlert } from "@/components/forms/form-alert";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { writeSidebarCookie } from "@/components/shell/sidebar-cookie";
 import { REMINDER_OFFSETS, THEMES } from "@/lib/profile/constants";
 import { appearanceSchema, deleteAccountSchema, emailChangeSchema, nameSchema, notificationPrefsSchema, type NotificationPrefsInput } from "@/lib/profile/schemas";
-import { deleteAccountAction, requestEmailChangeAction, saveAppearanceAction, saveNotificationPrefsAction, updateNameAction } from "./actions";
+import { deleteAccountAction, requestDataExportAction, requestEmailChangeAction, saveAppearanceAction, saveNotificationPrefsAction, updateNameAction } from "./actions";
 
 export function NameForm({ name }: { name: string }) {
   const { form, onSubmit, serverError, message, pending } = useActionForm({ schema: nameSchema, action: updateNameAction, defaultValues: { name } });
@@ -106,6 +110,25 @@ export function NotificationPrefsForm({ defaults, emailAvailable }: { defaults: 
             {...form.register("autoRecommendationDailyCredits")}
           />
         </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id="autoRecommendationKinds" label="Look for">
+            <NativeSelect id="autoRecommendationKinds" disabled={!auto} {...form.register("autoRecommendationKinds")}>
+              <option value="both">Opportunities and professors</option>
+              <option value="opportunities">Opportunities</option>
+              <option value="professors">Professors</option>
+            </NativeSelect>
+          </Field>
+          <Field id="autoRecommendationSlots" label="When (your time zone)">
+            <NativeSelect id="autoRecommendationSlots" disabled={!auto} {...form.register("autoRecommendationSlots")}>
+              <option value="both">Morning (07:00) and evening (18:00)</option>
+              <option value="morning">Morning only</option>
+              <option value="evening">Evening only</option>
+            </NativeSelect>
+          </Field>
+        </div>
+        <Field id="autoRecommendationHint" label="Hint (optional)" description="Added to your profile and goals, e.g. “funded MASc in IoT security in Québec”.">
+          <Input id="autoRecommendationHint" disabled={!auto} maxLength={300} {...form.register("autoRecommendationHint")} />
+        </Field>
       </fieldset>
       <div>
         <SubmitButton pending={pending}>Save notification settings</SubmitButton>
@@ -183,5 +206,33 @@ export function DeleteAccountForm({ hasPassword, hasTotp }: { hasPassword: boole
         </SubmitButton>
       </div>
     </form>
+  );
+}
+
+export function ExportZipButton() {
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <div className="grid gap-1">
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await requestDataExportAction();
+            setNote(r.ok ? { ok: true, text: r.message ?? "Started." } : { ok: false, text: r.error });
+            router.refresh();
+          })
+        }
+      >
+        Build a ZIP with all my files
+      </Button>
+      {note ? (
+        <p role="status" className={note.ok ? "text-sm" : "text-sm text-destructive"}>
+          {note.text}
+        </p>
+      ) : null}
+    </div>
   );
 }

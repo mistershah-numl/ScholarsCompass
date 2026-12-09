@@ -188,8 +188,24 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Fix: master-key rotation covers mailbox tokens and the Microsoft secret | `lib/ai/rotate.ts` |
 | ☑ Tests: view-as cookie signing/tampering, write methods, impersonation policy; E2E admin pages 404 for users and forged cookie ignored | `lib/security/view-as.test.ts`, `e2e/` |
 
-## Phase 11 — Automation & hardening ☐
-Inngest crons (auto-recommendations, retention, budget alerts, weekly backup, re-verification), nightly `pg_dump` in compose, §8 checklist, IDOR suite for every resource, a11y (Lighthouse ≥ 95), performance, full Playwright suite.
+## Phase 11 — Automation & hardening ☑ (DB/E2E verification pending)
+| Item | Where |
+|---|---|
+| ☑ Scheduler: Inngest crons or in-process timer with advisory locks | `lib/automation/schedule.ts`, `instrumentation.ts`, `lib/jobs/*` |
+| ☑ Reminders at 08:00 local (offsets, follow-ups, email copies, idempotent) | `lib/automation/reminders.ts` |
+| ☑ Auto-recommendations (slots, kinds, hint, daily credit cap, plan allowance, auto-pause) | `lib/automation/recommendations.ts`, Settings → Notifications |
+| ☑ Retention (AI bodies, notifications, sessions, rate limits, drafts, exports, owner-set audit retention) and alerts (budget 80%, failed jobs, low credits) | `lib/automation/maintenance.ts`, Admin → Audit log |
+| ☑ Export my data as ZIP (background, 24 h) | `lib/account/export-zip.ts`, Settings → Data and privacy |
+| ☑ Global search (Ctrl+K) | `lib/search`, `components/search/command-palette.tsx` |
+| ☑ CSV import with mapping, preview, dedup and report; ORCID/DOI publication import | `lib/import`, `app/dashboard/import`, `lib/profile/publications-import.ts` |
+| ☑ Plan expiry on the deadlines page and calendar | `lib/deadlines` |
+| ☑ Nightly `pg_dump` service and `ops` profile in compose | `workers/backup`, `docker-compose.yml` |
+| ☑ IDOR suite for every resource; §8 checklist reviewed (fresh 2FA, rate limits, headers) | `tests/integration/idor.test.ts` |
+| ☑ Tests: time zones, CSV parsing/mapping, publication parsing; E2E search, import, automation settings | `lib/automation`, `lib/import`, `lib/profile`, `e2e/` |
+| ☐ Lighthouse ≥ 95 and performance timings: measure on the deployed site (needs a running database) | — |
 
-## Phase 12 — Handover ☐
-README for both deploy paths verified from clean machine, ops runbook (backup/restore, key rotation, adding providers), screenshots.
+## Phase 12 — Handover ☑
+README (features, both deploy paths, recovery), `docs/RUNBOOK.md` (operations), `docs/USER_GUIDE.md` (users),
+`.env.example` complete. Still to do on a real deployment: run the full DB and E2E suites, Lighthouse, and a
+clean-machine install following the README.
+
