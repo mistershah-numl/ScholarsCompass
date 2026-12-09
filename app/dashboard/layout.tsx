@@ -1,6 +1,7 @@
 import { Bell } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import { pendingPaymentCount } from "@/lib/plans";
+import { ViewAsBanner } from "@/components/admin/view-as-banner";
 import Link from "next/link";
 import { SiteBrand } from "@/components/site-brand";
 import { AppSidebar, MobileNav, type NavSection } from "@/components/shell/app-sidebar";
@@ -65,6 +66,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
               { href: "/dashboard/admin/payments", label: "Payments", icon: "payments", badge: pendingPayments },
               { href: "/dashboard/admin/plans", label: "Plans", icon: "plans" },
               { href: "/dashboard/admin/credits", label: "Credits", icon: "plans" },
+              { href: "/dashboard/admin/system", label: "System", icon: "health" },
               { href: "/dashboard/admin/audit", label: "Audit log", icon: "audit" },
               { href: "/dashboard/admin/access", label: "Access", icon: "access" },
               { href: "/dashboard/admin/site", label: "Site settings", icon: "site" },
@@ -90,6 +92,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       <ThemeSync theme={profile.preferences.theme} />
       <AppSidebar sections={sections} brand={brand} footer={footer} initialCollapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col">
+        {ctx.impersonator ? (
+          <ViewAsBanner name={ctx.user.name} email={ctx.user.email} writeMode={ctx.impersonator.writeMode} writeRequested={ctx.impersonator.writeRequested} isOwner={ctx.impersonator.role === "owner"} />
+        ) : null}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
           <MobileNav sections={sections} brand={brand} footer={footer} />
           <div className="md:hidden">{brand}</div>

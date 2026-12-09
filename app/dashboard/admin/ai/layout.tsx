@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/dashboard/admin/ai/models", label: "Models" },
   { href: "/dashboard/admin/ai/prices", label: "Prices" },
   { href: "/dashboard/admin/ai/usage", label: "Usage" },
+  { href: "/dashboard/admin/ai/logs", label: "Logs" },
 ];
 
 /** Admin → AI. The parent admin layout already enforces requireAdmin. */

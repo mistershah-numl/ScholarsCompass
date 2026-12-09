@@ -6,7 +6,7 @@ import { open, seal } from "@/lib/crypto/secretbox";
 import { db } from "@/lib/db";
 import { mailboxConnections, type SealedValue } from "@/lib/db/schema";
 import type { AppSettings } from "@/lib/settings";
-import type { MailProvider } from "./constants";
+import { MICROSOFT_SECRET_CONTEXT, type MailProvider } from "./constants";
 import { MailAuthError } from "./providers";
 
 /**
@@ -15,7 +15,7 @@ import { MailAuthError } from "./providers";
  * Tokens are sealed with the master key, like API keys.
  */
 
-export const MICROSOFT_SECRET_CONTEXT = "microsoft:client_secret";
+export { MICROSOFT_SECRET_CONTEXT } from "./constants";
 export const SCOPES: Record<MailProvider, string[]> = {
   gmail: ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"],
   outlook: ["openid", "email", "offline_access", "User.Read", "Mail.Read"],

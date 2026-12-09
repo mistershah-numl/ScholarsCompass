@@ -10,7 +10,8 @@ export type UserAdminAction =
   | "manage_keys"
   | "view_key"
   | "set_ai_override"
-  | "adjust_credits";
+  | "adjust_credits"
+  | "impersonate";
 
 /**
  * Who may act on whom (BP §2.2):

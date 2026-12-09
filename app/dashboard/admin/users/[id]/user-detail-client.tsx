@@ -14,7 +14,7 @@ import { revealSchema } from "@/lib/ai/schemas";
 import { CREDIT_POOLS, CREDIT_POOL_LABELS } from "@/lib/credits/constants";
 import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { useActionForm } from "@/lib/forms/use-action-form";
-import { adjustCreditsAction, assignPlanAction, adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
+import { adjustCreditsAction, approveWriteModeAction, assignPlanAction, startImpersonationAction, adminDeleteUserKeyAction, adminSetUserKeyEnabledAction, adminTestUserKeyAction, revealUserKeyAction, setUserAiOverrideAction } from "./actions";
 
 const REVEAL_SECONDS = 30;
 
@@ -249,5 +249,52 @@ export function AssignPlanForm({ userId, plans, current }: { userId: string; pla
       </Button>
       {note ? <span role="status">{note}</span> : null}
     </div>
+  );
+}
+
+export function ViewAsForm({ userId }: { userId: string }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="grid gap-2 text-sm">
+      <label htmlFor="viewas-reason" className="font-medium">
+        View as this user
+      </label>
+      <p className="text-xs text-muted-foreground">Read-only, for up to 60 minutes. A red banner stays on screen; everything is recorded under your name. Write mode needs the owner&apos;s approval.</p>
+      <div className="flex flex-wrap gap-2">
+        <Input id="viewas-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (e.g. support ticket #123)" className="max-w-sm" />
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await startImpersonationAction(userId, reason);
+              if (r && !r.ok) setError(r.error);
+            })
+          }
+        >
+          View as
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function ApproveWriteButton({ id }: { id: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button size="sm" disabled={pending} onClick={() => start(async () => setNote((await approveWriteModeAction(id)).ok ? "Approved." : "Could not approve."))}>
+        Approve write mode
+      </Button>
+      {note ? <span role="status">{note}</span> : null}
+    </span>
   );
 }

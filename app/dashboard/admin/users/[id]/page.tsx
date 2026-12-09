@@ -23,7 +23,13 @@ import { CURRENT_STATUS_LABELS, DEGREE_TYPE_LABELS, FUNDING_LABELS, type Current
 import { countryName } from "@/lib/profile/reference";
 import { adminCanViewMail, adminMailboxSummary } from "@/lib/mailbox";
 import { MAIL_PROVIDER_LABELS } from "@/lib/mailbox/constants";
-import { AdjustCreditsForm, AiOverrideSelect, AssignPlanForm, UserKeyActions } from "./user-detail-client";
+import { AdjustCreditsForm, AiOverrideSelect, AssignPlanForm, UserKeyActions, ViewAsForm } from "./user-detail-client";
+import { adminUserData } from "@/lib/admin/user-data";
+import { APPLICATION_STATUS_LABELS, type ApplicationStatus } from "@/lib/opportunities/constants";
+import { OUTREACH_STATUS_LABELS, type OutreachStatus } from "@/lib/professors/constants";
+import { DOC_CATEGORY_LABELS, formatBytes } from "@/lib/documents/constants";
+import { COMPILE_STATUS_LABELS } from "@/lib/cv/constants";
+import { PAYMENT_STATUS_LABELS, formatMoney } from "@/lib/plans/constants";
 import { currentPlan, listPlans } from "@/lib/plans";
 import { getBalances, listLedger } from "@/lib/credits";
 import { CREDIT_POOLS, CREDIT_POOL_LABELS, LEDGER_REASON_LABELS, formatCredits } from "@/lib/credits/constants";
@@ -87,7 +93,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
       .from(recoveryCodes)
       .where(eq(recoveryCodes.userId, id)),
   ]);
-  const [spend, profile, mailboxes, balances, ledger, plan, allPlans] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id), getBalances(id), listLedger(id, 20), currentPlan(id), listPlans()]);
+  const [spend, profile, mailboxes, balances, ledger, plan, allPlans, data] = await Promise.all([monthSpendByKey(keys.map((k) => k.id)), getProfile(id), adminMailboxSummary(id), getBalances(id), listLedger(id, 20), currentPlan(id), listPlans(), adminUserData(id)]);
   const strength = profileCompleteness(profile);
   const actor = { id: ctx.user.id, role: ctx.user.role };
   const target = { id: user.id, role: user.role ?? null };
@@ -114,8 +120,175 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
           </Badge>
         </div>
       </div>
+      <nav aria-label="Sections" className="flex flex-wrap gap-1 text-sm">
+        {[
+          ["profile", "Profile"],
+          ["tracking", "Tracking"],
+          ["documents", "Documents"],
+          ["work", "Projects and CVs"],
+          ["ai", "AI"],
+          ["keys", "API keys"],
+          ["billing", "Billing"],
+          ["mail", "Mailboxes"],
+          ["sessions", "Sessions"],
+          ["audit", "Audit"],
+        ].map(([k, l]) => (
+          <a key={k} href={`#${k}`} className="rounded-full border px-3 py-1 text-muted-foreground hover:text-foreground">
+            {l}
+          </a>
+        ))}
+      </nav>
+      {canAdminister(actor, target, "impersonate").ok ? (
+        <Card>
+          <CardContent className="pt-6">
+            <ViewAsForm userId={user.id} />
+          </CardContent>
+        </Card>
+      ) : null}
 
-      <Card>
+      <Card id="tracking">
+        <CardHeader>
+          <CardTitle>
+            <h2>Tracking</h2>
+          </CardTitle>
+          <CardDescription>
+            {data.saved.length} saved opportunities · {data.outreach.length} professors
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm md:grid-cols-2">
+          <ul className="grid content-start gap-1">
+            {data.saved.map((o) => (
+              <li key={o.id} className="flex justify-between gap-2">
+                <Link href={`/dashboard/opportunities/${o.id}`} className="truncate underline-offset-4 hover:underline">
+                  {o.title}
+                </Link>
+                <span className="shrink-0 text-muted-foreground">{APPLICATION_STATUS_LABELS[o.status as ApplicationStatus] ?? o.status}</span>
+              </li>
+            ))}
+            {data.saved.length ? null : <li className="text-muted-foreground">No saved opportunities.</li>}
+          </ul>
+          <ul className="grid content-start gap-1">
+            {data.outreach.map((o) => (
+              <li key={o.id} className="flex justify-between gap-2">
+                <span className="truncate">
+                  {o.name} <span className="text-muted-foreground">· {o.university}</span>
+                </span>
+                <span className="shrink-0 text-muted-foreground">{OUTREACH_STATUS_LABELS[o.status as OutreachStatus] ?? o.status}</span>
+              </li>
+            ))}
+            {data.outreach.length ? null : <li className="text-muted-foreground">No professors tracked.</li>}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card id="documents">
+        <CardHeader>
+          <CardTitle>
+            <h2>Documents</h2>
+          </CardTitle>
+          <CardDescription>Opening a document is recorded in the audit log.</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm">
+          {data.docs.length ? (
+            <ul className="grid gap-2">
+              {data.docs.map((d) => (
+                <li key={d.id} className="grid gap-0.5">
+                  <span>
+                    <a href={`/api/admin/documents/${d.id}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                      {d.name}
+                    </a>{" "}
+                    <span className="text-muted-foreground">
+                      · {DOC_CATEGORY_LABELS[d.category]} · {formatBytes(d.sizeBytes)} · {d.status} · {formatDate(d.createdAt)}
+                    </span>
+                  </span>
+                  {d.text ? (
+                    <details>
+                      <summary className="cursor-pointer text-xs text-muted-foreground">Extracted text</summary>
+                      <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{d.text.slice(0, 5000)}</pre>
+                    </details>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No documents.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card id="work">
+        <CardHeader>
+          <CardTitle>
+            <h2>Projects and CVs</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 text-sm md:grid-cols-2">
+          <div className="grid content-start gap-1">
+            <h3 className="font-medium">Projects</h3>
+            {data.projects.map((p) => (
+              <p key={p.id}>
+                {p.title} {p.summary ? <span className="text-muted-foreground">· {p.summary}</span> : null}
+              </p>
+            ))}
+            {data.projects.length ? null : <p className="text-muted-foreground">None.</p>}
+            <h3 className="mt-3 font-medium">Statements and email drafts</h3>
+            {data.statements.map((s2) => (
+              <p key={s2.id}>
+                {s2.title} <span className="text-muted-foreground">· {s2.type}</span>
+              </p>
+            ))}
+            {data.drafts.map((d) => (
+              <p key={d.id}>
+                {d.subject || "(no subject)"} <span className="text-muted-foreground">· {d.sentAt ? "sent" : "draft"}</span>
+              </p>
+            ))}
+            {data.statements.length || data.drafts.length ? null : <p className="text-muted-foreground">None.</p>}
+          </div>
+          <div className="grid content-start gap-1">
+            <h3 className="font-medium">CV versions</h3>
+            {data.versions.map((v) => (
+              <p key={v.id}>
+                {v.cvName} v{v.number} {v.name} <span className="text-muted-foreground">· {COMPILE_STATUS_LABELS[v.status]}</span>{" "}
+                {v.pdfKey ? (
+                  <a href={`/api/admin/cv-versions/${v.id}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                    PDF
+                  </a>
+                ) : null}{" "}
+                <a href={`/api/admin/cv-versions/${v.id}?source=1`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                  Source
+                </a>
+              </p>
+            ))}
+            {data.versions.length ? null : <p className="text-muted-foreground">None.</p>}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card id="billing">
+        <CardHeader>
+          <CardTitle>
+            <h2>Payments</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm">
+          {data.payments.length ? (
+            <ul className="grid gap-1">
+              {data.payments.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/dashboard/admin/payments/${p.id}`} className="font-mono underline underline-offset-4">
+                    {p.reference}
+                  </Link>{" "}
+                  · {p.plan} · {formatMoney(p.amount, p.currency)} · {PAYMENT_STATUS_LABELS[p.status]} · {formatDate(p.createdAt)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No payments.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card id="profile">
         <CardHeader>
           <CardTitle>
             <h2>Profile</h2>
@@ -201,7 +374,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="keys">
         <CardHeader>
           <CardTitle>
             <h2>API keys</h2>
@@ -259,7 +432,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="credits">
         <CardHeader>
           <CardTitle>
             <h2>Credits</h2>
@@ -303,7 +476,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="mail">
         <CardHeader>
           <CardTitle>
             <h2>Connected mailboxes</h2>
@@ -337,7 +510,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="ai">
         <CardHeader>
           <CardTitle>
             <h2>AI activity</h2>
@@ -349,7 +522,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="sessions">
         <CardHeader>
           <CardTitle>
             <h2>Sessions</h2>
@@ -384,7 +557,7 @@ export default async function AdminUserPage({ params }: PageProps<"/dashboard/ad
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="audit">
         <CardHeader>
           <CardTitle>
             <h2>Audit trail</h2>

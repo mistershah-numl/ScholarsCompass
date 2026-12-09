@@ -16,6 +16,7 @@ void runCli("pnpm keys:rotate-master", async () => {
   await recordAudit({ actor: CLI_ACTOR, action: "keys.rotate_master", diff: report });
   console.log(`Re-encrypted under key version ${report.version}:`);
   console.log(`  API keys:         ${report.apiKeys}`);
+  console.log(`  Mailbox tokens:   ${report.mailboxTokens}`);
   console.log(`  2FA secrets:      ${report.totpSecrets}`);
   console.log(`  Settings secrets: ${report.settingsSecrets}`);
   console.log("Done. You can now remove KEY_ENCRYPTION_PREVIOUS from the environment and restart.");

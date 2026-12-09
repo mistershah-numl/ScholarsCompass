@@ -60,3 +60,6 @@ export type MailScanSettings = {
   /** Extra recipient domains to treat as academic (e.g. a research institute). */
   domains: string[];
 };
+
+/** Sealing context of the Microsoft client secret (shared with keys:rotate-master). */
+export const MICROSOFT_SECRET_CONTEXT = "microsoft:client_secret";

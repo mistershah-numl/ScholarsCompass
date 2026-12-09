@@ -407,3 +407,28 @@ Routine technical choices made during the build, with reasons. Newest last.
      quota. Without a plan nothing extra is restricted (credits still apply). Admins can change a user's plan,
      optionally granting its credits.
 
+## Phase 10 — God's Eye admin
+
+110. **Impersonation ("view as") is a signed cookie plus a database row.** The cookie is
+     `<id>.<ro|rw>.<HMAC(AUTH_SECRET)>`; the row (`impersonations`) holds the admin, the target, the reason and
+     whether the owner approved write mode, and ends after 60 minutes. `requireUser` swaps in the target user only
+     when the cookie verifies, the row is active and belongs to the signed-in admin, and the target is not an
+     administrator (unless the viewer is the owner); otherwise the cookie is ignored. The cookie can only narrow
+     what the row allows.
+111. **Read-only is enforced before the app runs:** the proxy (now also matching `/api`, except Inngest and health)
+     rejects every non-GET request while a view-as cookie is present unless it verifies as `rw`; only the
+     stop/refresh/write endpoints pass. `requireUser` also refuses server actions in read-only mode. Admin pages are
+     closed while viewing; a red banner with Stop is always shown. Actions in write mode are audited under the
+     administrator (`auditActor` uses the impersonator).
+112. **Admins opening a user's document, CV or stored AI conversation is audited** (`admin.document_view`,
+     `admin.cv_view`, `admin.ai_log_view`), through admin-only routes that return signed links.
+113. **Overview charts are single-series SVG** (spend per day, requests per feature, signups per week) in the
+     `--primary` hue with native hover titles and a table view; spend by provider is listed as text rather than a
+     multi-colour stack.
+114. **System page:** health (database, storage, jobs, LaTeX and browser workers, email), recent runs, failed jobs
+     with Retry (documents, compiles, mailbox syncs), versions and migration count; owner-only danger zone
+     (maintenance, revoke all sessions, re-seal secrets) behind a fresh second factor.
+115. **Master-key rotation now also re-seals mailbox OAuth tokens and the Microsoft client secret** (missed when
+     Phase 5b added them); `MICROSOFT_SECRET_CONTEXT` moved to the dependency-free constants so the CLI script can
+     import it.
+

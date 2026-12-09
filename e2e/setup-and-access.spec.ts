@@ -375,6 +375,20 @@ test("Phase 9: plans page is honest when nothing is offered, and admin pages are
   await expect(page.getByText(/This page could not be found|404/)).toBeVisible({ timeout: 60_000 });
 });
 
+test("Phase 10: admin system and AI logs pages stay hidden from regular users", async ({ page }) => {
+  await login(page, LEARNER.email, LEARNER.password);
+  await expect(page).toHaveURL(/dashboard/, { timeout: 60_000 });
+  for (const path of ["/dashboard/admin/system", "/dashboard/admin/ai/logs", "/dashboard/admin/users/export"]) {
+    const res = await page.goto(path);
+    expect(res?.status()).toBe(404);
+  }
+  // A forged "view as" cookie gives no access and blocks nothing it shouldn't: reads still work.
+  await page.context().addCookies([{ name: "sc_view_as", value: "11111111-2222-3333-4444-555555555555.rw.forged", url: page.url() }]);
+  await page.goto("/dashboard");
+  await expect(page.getByText(/Viewing as/)).toHaveCount(0);
+  await page.context().clearCookies({ name: "sc_view_as" });
+});
+
 test("switching to Private blocks a normal user", async ({ browser }) => {
   // A normal user registers while the instance is public.
   const userCtx = await browser.newContext();

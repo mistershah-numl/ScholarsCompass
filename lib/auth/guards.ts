@@ -1,12 +1,15 @@
 import "server-only";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { accessDecision } from "@/lib/access/policy";
 import { getCurrentSession } from "@/lib/auth/current";
 import { hasFreshMfa, isMfaPending, type ValidatedSession } from "@/lib/auth/sessions";
 import { db } from "@/lib/db";
-import { allowlistEntries } from "@/lib/db/schema";
+import { allowlistEntries, userRoles, users } from "@/lib/db/schema";
+import { activeImpersonation } from "@/lib/admin/impersonation";
+import { VIEW_AS_COOKIE } from "@/lib/security/view-as";
 import { getSettings, isSetupComplete, type AppSettings } from "@/lib/settings";
 
 /**
@@ -20,7 +23,42 @@ export type AuthContext = {
   settings: AppSettings;
   isAdmin: boolean;
   isOwner: boolean;
+  /** Set while an administrator is viewing as this user (BP §5.2). */
+  impersonator?: { id: string; email: string; role: string; impersonationId: string; writeMode: boolean; writeRequested: boolean };
 };
+
+export class ReadOnlyImpersonationError extends Error {
+  constructor() {
+    super("You are viewing as this user in read-only mode.");
+    this.name = "ReadOnlyImpersonationError";
+  }
+}
+
+/** Swap in the user an administrator is viewing as. Writes are refused unless the owner approved write mode. */
+async function applyImpersonation(ctx: AuthContext): Promise<AuthContext> {
+  if (!ctx.isAdmin) return ctx;
+  const jar = await cookies();
+  if (!jar.get(VIEW_AS_COOKIE)) return ctx;
+  const active = await activeImpersonation(ctx.user.id);
+  if (!active) return ctx;
+  const [target] = await db
+    .select({ id: users.id, email: users.email, name: users.name, status: users.status, statusReason: users.statusReason, role: userRoles.role })
+    .from(users)
+    .leftJoin(userRoles, eq(userRoles.userId, users.id))
+    .where(eq(users.id, active.targetId))
+    .limit(1);
+  // Nobody views as the owner, except the owner; an admin can't view as another admin unless they are the owner.
+  if (!target || (target.role !== null && !ctx.isOwner)) return ctx;
+  const writeMode = active.cookieMode === "rw";
+  if (!writeMode && (await headers()).get("next-action")) throw new ReadOnlyImpersonationError();
+  return {
+    ...ctx,
+    user: { ...target, role: target.role ?? null, totpEnabled: false },
+    isAdmin: false,
+    isOwner: false,
+    impersonator: { id: ctx.user.id, email: ctx.user.email, role: ctx.user.role ?? "admin", impersonationId: active.id, writeMode, writeRequested: active.writeRequested },
+  };
+}
 
 export const getAllowlist = cache(async (): Promise<string[]> => {
   const rows = await db.select({ pattern: allowlistEntries.pattern }).from(allowlistEntries).orderBy(asc(allowlistEntries.pattern));
@@ -58,7 +96,7 @@ export async function requireUser(options: { next?: string } = {}): Promise<Auth
   if (decision === "private") redirect("/private");
   if (decision === "not_allowlisted") redirect("/private?reason=allowlist");
 
-  return { session: current.session, user: current.user, settings, isAdmin, isOwner: current.user.role === "owner" };
+  return applyImpersonation({ session: current.session, user: current.user, settings, isAdmin, isOwner: current.user.role === "owner" });
 }
 
 /** Admin area: non-admins get a 404 so the area is not discoverable (BP §8.3). */
@@ -66,6 +104,8 @@ export async function requireAdmin(options: { next?: string } = {}): Promise<Aut
   const current = await getCurrentSession();
   if (!current || current.user.role === null) notFound();
   const ctx = await requireUser(options);
+  // While viewing as a user, the admin area is closed: stop viewing first.
+  if (ctx.impersonator) redirect("/dashboard?viewing=1");
   if (!ctx.isAdmin) notFound();
   return ctx;
 }
@@ -92,6 +132,8 @@ export function assertFreshMfa(ctx: AuthContext): void {
   if (!hasFreshMfa(ctx.session)) throw new FreshMfaRequiredError();
 }
 
-export function auditActor(ctx: Pick<AuthContext, "user">) {
+/** The audit actor. While viewing as a user, actions are recorded under the administrator (BP §5.2). */
+export function auditActor(ctx: Pick<AuthContext, "user"> & { impersonator?: AuthContext["impersonator"] }) {
+  if (ctx.impersonator) return { id: ctx.impersonator.id, email: ctx.impersonator.email, role: `${ctx.impersonator.role} (as ${ctx.user.email})` };
   return { id: ctx.user.id, email: ctx.user.email, role: ctx.user.role ?? "user" };
 }

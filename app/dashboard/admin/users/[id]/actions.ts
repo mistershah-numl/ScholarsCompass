@@ -13,6 +13,8 @@ import { revealSchema, userOverrideSchema } from "@/lib/ai/schemas";
 import { parseAiSettings } from "@/lib/ai/settings";
 import { adjustCredits } from "@/lib/credits";
 import { PlanError, assignPlan, endPlan } from "@/lib/plans";
+import { approveWriteMode, startImpersonation } from "@/lib/admin/impersonation";
+import { redirect } from "next/navigation";
 import { adjustCreditsSchema } from "@/lib/credits/schemas";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -201,4 +203,27 @@ export async function assignPlanAction(userId: string, planId: string, grantCred
   }
   await recordAudit({ actor: auditActor(ctx), action: "plan.assigned_by_admin", targetType: "user", targetId: userId, diff: { planId, grantCredits }, ...(await getRequestMeta()) });
   return ok(undefined, "Plan changed.");
+}
+
+/** Start viewing as a user (BP §5.2): read-only, reason required, audited. */
+export async function startImpersonationAction(userId: string, reason: string): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  const loaded = await loadTarget(ctx, userId, "impersonate");
+  if ("error" in loaded) return fail(loaded.error ?? "Not allowed.");
+  const why = String(reason ?? "").trim();
+  if (why.length < 10) return fail("Write a reason (at least 10 characters).", { reason: "Required" });
+  const row = await startImpersonation(ctx.user.id, userId, why.slice(0, 500));
+  await recordAudit({ actor: auditActor(ctx), action: "admin.impersonate_start", targetType: "user", targetId: userId, diff: { reason: why, impersonationId: row.id }, ...(await getRequestMeta()) });
+  redirect("/dashboard");
+}
+
+/** The owner approves an admin's request for write mode. */
+export async function approveWriteModeAction(impersonationId: string): Promise<ActionResult> {
+  const ctx = await requireAdmin({ next: PATH });
+  if (!ctx.isOwner) return fail("Only the owner can approve write mode.");
+  if (!uuid.safeParse(impersonationId).success) return fail("Not found.");
+  const row = await approveWriteMode(ctx.user.id, impersonationId);
+  if (!row) return fail("This request is no longer open.");
+  await recordAudit({ actor: auditActor(ctx), action: "admin.impersonate_write_approved", targetType: "user", targetId: row.targetId, diff: { adminId: row.adminId }, ...(await getRequestMeta()) });
+  return ok(undefined, "Approved.");
 }

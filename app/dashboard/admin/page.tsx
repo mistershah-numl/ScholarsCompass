@@ -1,6 +1,9 @@
 import { and, gt, gte, sql } from "drizzle-orm";
 import Link from "next/link";
 import { AuditTable } from "@/components/admin/audit-table";
+import { AutoRefresh } from "@/components/admin/auto-refresh";
+import { BarChart } from "@/components/admin/bar-chart";
+import { FEED_TYPES, overviewStats, requestsPerFeature, signupsPerWeek, spendSeries } from "@/lib/admin/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { startOfUtcDay } from "@/lib/ai/pricing";
@@ -33,8 +36,11 @@ function Kpi({ label, value, hint, href }: { label: string; value: React.ReactNo
   );
 }
 
-export default async function AdminOverviewPage() {
+export default async function AdminOverviewPage({ searchParams }: PageProps<"/dashboard/admin">) {
   const ctx = await requireAdmin({ next: "/dashboard/admin" });
+  const sp = await searchParams;
+  const feedType = FEED_TYPES.some(([v]) => v === sp.type) ? String(sp.type) : "";
+  const feedUser = typeof sp.user === "string" ? sp.user.trim().slice(0, 120) : "";
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
@@ -65,10 +71,11 @@ export default async function AdminOverviewPage() {
       })
       .from(apiKeys),
     platformMonthSpend(now),
-    listAudit({}, { limit: 25 }),
+    listAudit({ action: feedType || undefined, q: feedUser || undefined }, { limit: 30 }),
     headlessHealth(),
     semanticConfigured(),
   ]);
+  const [stats, spendData, perFeature, signups] = await Promise.all([overviewStats(now), spendSeries(now), requestsPerFeature(now), signupsPerWeek(now)]);
 
   return (
     <div className="grid gap-6">
@@ -86,6 +93,36 @@ export default async function AdminOverviewPage() {
           hint={ai.platformMonthlyBudgetUsd !== null ? `of $${ai.platformMonthlyBudgetUsd.toFixed(2)} budget` : "No budget set"}
           href="/dashboard/admin/ai/policy"
         />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Active (7 / 30 days)" value={`${stats.activeWeek} / ${stats.activeMonth}`} hint={`${stats.signups30} signups in 30 days`} />
+        <Kpi label="Pending payments" value={stats.pendingPayments} href="/dashboard/admin/payments" />
+        <Kpi label="Failed jobs (24 h)" value={stats.failedJobs24h} hint="Searches, documents, compiles, mailbox syncs" href="/dashboard/admin/system" />
+        <Kpi label="Own-key share of AI requests" value={stats.byokShare === null ? "—" : `${stats.byokShare}%`} hint="last 30 days" />
+        <Kpi label="Saved opportunities" value={stats.saved} />
+        <Kpi label="Professors in catalog" value={stats.professors} href="/dashboard/admin/catalog?entity=professors" />
+        <Kpi label="Projects" value={stats.projects} />
+        <Kpi label="CVs compiled" value={stats.cvs} hint={`${stats.documents} documents uploaded`} />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardContent className="pt-6">
+            <BarChart title="Platform AI spend per day (30 days)" bars={spendData.perDay} format={(n) => `$${n.toFixed(2)}`} />
+            {spendData.byProvider.length ? (
+              <p className="mt-2 text-xs text-muted-foreground">By provider: {spendData.byProvider.map((p) => `${p.label} $${p.value.toFixed(2)}`).join(" · ")}</p>
+            ) : null}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <BarChart title="AI requests per feature (30 days)" bars={perFeature} horizontal />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <BarChart title="Signups per week" bars={signups} />
+          </CardContent>
+        </Card>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Kpi label="Platform keys working" value={keyStats?.platformActive ?? 0} hint={keyStats?.platformActive ? undefined : "Add one so AI features work"} href="/dashboard/admin/ai/keys" />
@@ -115,9 +152,29 @@ export default async function AdminOverviewPage() {
           <CardTitle>
             <h2>Recent activity</h2>
           </CardTitle>
-          <CardDescription>The latest recorded events across all accounts.</CardDescription>
+          <CardDescription>The latest recorded events across all accounts. Refreshes every 30 seconds.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
+          <AutoRefresh seconds={30} />
+          <form className="flex flex-wrap items-end gap-2 text-sm">
+            <label className="grid gap-1">
+              Type
+              <select name="type" defaultValue={feedType} className="h-9 rounded-md border bg-background px-2">
+                {FEED_TYPES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1">
+              User
+              <input name="user" defaultValue={feedUser} placeholder="email" className="h-9 rounded-md border bg-background px-2" />
+            </label>
+            <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Filter
+            </button>
+          </form>
           <AuditTable rows={feed.rows} emptyText="No events recorded yet." />
           <Link href="/dashboard/admin/audit" className={buttonVariants({ variant: "outline", size: "sm" })}>
             Open the full audit log

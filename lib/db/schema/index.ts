@@ -17,3 +17,4 @@ export * from "./chat";
 export * from "./documents";
 export * from "./projects";
 export * from "./plans";
+export * from "./admin";

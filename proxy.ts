@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, generateNonce, storageOrigins } from "@/lib/security/csp";
+import { VIEW_AS_COOKIE, isWrite, verifyViewAs } from "@/lib/security/view-as";
 import { readSettingsFresh } from "@/lib/settings";
 
 /**
@@ -35,8 +36,27 @@ async function setupComplete(): Promise<boolean | null> {
   }
 }
 
+/**
+ * Read-only "view as" (BP §5.2): while an administrator views as a user, every
+ * write (server actions and API calls) is refused here unless the signed cookie
+ * says the owner approved write mode. Only the stop/refresh endpoints pass.
+ */
+async function blockedWhileViewing(request: NextRequest): Promise<boolean> {
+  const cookie = request.cookies.get(VIEW_AS_COOKIE)?.value;
+  if (!cookie || !isWrite(request.method)) return false;
+  if (request.nextUrl.pathname.startsWith("/api/admin/impersonate/")) return false;
+  const parsed = await verifyViewAs(cookie, process.env.AUTH_SECRET ?? "");
+  return !parsed || parsed.mode !== "rw";
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (await blockedWhileViewing(request)) {
+    return NextResponse.json({ error: "You are viewing as this user in read-only mode. Stop viewing to make changes." }, { status: 403 });
+  }
+  // API routes only needed the check above; they set their own headers.
+  if (pathname.startsWith("/api/")) return NextResponse.next();
 
   if (!SETUP_ALLOWED.some((re) => re.test(pathname))) {
     const complete = await setupComplete();
@@ -60,7 +80,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|robots.txt).*)",
+      source: "/((?!api/inngest|api/health|_next/static|_next/image|favicon.ico|robots.txt).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

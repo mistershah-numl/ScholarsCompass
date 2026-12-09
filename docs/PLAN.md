@@ -176,8 +176,17 @@ Inngest setup; research pipeline steps (brief → fan-out → multi-provider sea
 | ☑ Default plan for new users (once), plan expiry job with warnings, allowances (deep, runs/day, storage) | `lib/plans`, `lib/jobs/functions.ts` |
 | ☑ Tests: concurrent double-approve credits once; reversal; reject/needs-info; IDOR; default plan once; expiry | `tests/integration/payments.test.ts`, `lib/plans/plans.test.ts` |
 
-## Phase 10 — God's Eye admin ☐
-Overview KPIs + charts + activity feed, users table + detail tabs, impersonation, key reveal (password + TOTP + reason, 30 s, audited, user-visible history), AI logs, catalog CRUD/merge, system health/jobs/danger zone, audit log.
+## Phase 10 — God's Eye admin ☑ (DB/E2E verification pending)
+| Item | Where |
+|---|---|
+| ☑ Overview: KPIs (active 7/30 d, content, BYOK share, pending payments, failed jobs, keys), charts, live filterable activity feed | `app/dashboard/admin/page.tsx`, `lib/admin/stats.ts`, `components/admin/bar-chart.tsx` |
+| ☑ Users: plan, credits and key-source columns, status filter, sorting, CSV export; owner approves write-mode requests | `app/dashboard/admin/users/*` |
+| ☑ User detail: tracking, documents (audited view), projects/CVs/statements/drafts, payments, plan change, sections nav | `admin/users/[id]`, `lib/admin/user-data.ts`, `app/api/admin/*` |
+| ☑ Impersonation: read-only by default, owner-approved write mode, signed cookie, proxy enforcement, banner, audit under the admin | `lib/admin/impersonation.ts`, `lib/security/view-as.ts`, `proxy.ts`, `lib/auth/guards.ts` |
+| ☑ AI logs: search, request detail (audited), error dashboard | `app/dashboard/admin/ai/logs/*`, `lib/admin/ai-logs.ts` |
+| ☑ System: health, runs, failed jobs with Retry, versions/migrations, owner danger zone (fresh 2FA) | `app/dashboard/admin/system/*`, `lib/admin/system.ts` |
+| ☑ Fix: master-key rotation covers mailbox tokens and the Microsoft secret | `lib/ai/rotate.ts` |
+| ☑ Tests: view-as cookie signing/tampering, write methods, impersonation policy; E2E admin pages 404 for users and forged cookie ignored | `lib/security/view-as.test.ts`, `e2e/` |
 
 ## Phase 11 — Automation & hardening ☐
 Inngest crons (auto-recommendations, retention, budget alerts, weekly backup, re-verification), nightly `pg_dump` in compose, §8 checklist, IDOR suite for every resource, a11y (Lighthouse ≥ 95), performance, full Playwright suite.
