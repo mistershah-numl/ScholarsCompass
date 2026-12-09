@@ -30,6 +30,10 @@ async function main() {
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   // Strip any credentials that might appear in driver errors.
-  console.error("Migration failed:", message.replace(/\/\/[^@\s]+@/g, "//[REDACTED]@"));
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : undefined;
+  const code = cause && "code" in cause ? ` [${String((cause as { code?: unknown }).code)}]` : "";
+  const scrub = (s: string) => s.replace(/\/\/[^@\s]+@/g, "//[REDACTED]@");
+  console.error("Migration failed:", scrub(message));
+  if (cause) console.error(`Cause${code}:`, scrub(cause.message));
   process.exit(1);
 });

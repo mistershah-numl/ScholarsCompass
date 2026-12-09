@@ -7,12 +7,13 @@ Where they conflict, BUILD_PROMPT wins. Plan: `docs/PLAN.md`. Decisions log: `do
 
 ## Current status
 
-- **Phases 0–12 done** (5b–11: DB and E2E tests written, not yet run — database credentials pending) (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
+- **Phases 0–12 done** (5b–11: DB and E2E tests written but not run — the owner has no separate test database) (scaffold; setup wizard, auth, roles, access modes; AI key system + first slice of the
   admin console; sidebar shell, onboarding, profile, settings, privacy/terms, account deletion; opportunities,
   applications, deadlines, admin catalog; professors, deep research engine, outreach, email drafts, Inngest;
   Gmail/Outlook mailbox import; credits ledger, contextual chat, Coach; documents library and OCR; projects, links, CVs, statements, workspace; plans and manual payments; God's Eye admin with impersonation; automation, search, import, backups; handover docs). See PLAN.md.
-- **Next:** fix `.env` database credentials, migrate, run DB + E2E suites, push. Ops: `docs/RUNBOOK.md`.
-- Neon branches: `main` (production), `dev` (local `.env`), `test` (`TEST_DATABASE_URL`). Migrations 0000–0014.
+- **Next:** run the setup wizard on the live DB; DB/E2E suites need a separate Neon branch first. Ops: `docs/RUNBOOK.md`.
+- Neon: one project, `main` branch only (local `.env` points at it), migrations 0000–0014 applied 2026-12-09.
+  `TEST_DATABASE_URL` is deliberately unset — `pnpm test` / `pnpm e2e` wipe that DB, never point them at `main`.
 - `docs/SPEC.md` is draft 1, written from BUILD_PROMPT (2026-12-05). Its §0 lists product decisions the owner may
   still change; check it before building a feature it covers.
 
