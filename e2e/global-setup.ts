@@ -14,7 +14,11 @@ export default async function globalSetup() {
       await client.query("begin");
       await client.query("set local scholar_compass.audit_purge = 'on'");
       await client.query("delete from audit_events");
-      await client.query("truncate users, invites, allowlist_entries, rate_limits, notifications, api_keys, model_configs, ai_usage, ai_logs cascade");
+      // Every application table, so tables added by later migrations are wiped too.
+      const { rows } = await client.query<{ name: string }>(
+        "select quote_ident(tablename) as name from pg_tables where schemaname = 'public' and tablename not in ('audit_events', 'app_settings')",
+      );
+      if (rows.length) await client.query(`truncate ${rows.map((r) => r.name).join(", ")} cascade`);
       await client.query("delete from app_settings");
       await client.query("insert into app_settings (id) values (1)");
       await client.query("commit");

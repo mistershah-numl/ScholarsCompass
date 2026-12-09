@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, generateNonce, storageOrigins } from "@/lib/security/csp";
 import { VIEW_AS_COOKIE, isWrite, verifyViewAs } from "@/lib/security/view-as";
-import { readSettingsFresh } from "@/lib/settings";
+import { readSetupCompleted } from "@/lib/security/setup-state";
 
 /**
  * Runs before every page request (Node.js runtime):
@@ -24,8 +24,7 @@ const SETUP_CACHE_MS = 30_000;
 async function setupComplete(): Promise<boolean | null> {
   if (Date.now() < setupCompleteUntil) return true;
   try {
-    const settings = await readSettingsFresh();
-    if (settings.setupCompletedAt) {
+    if (await readSetupCompleted()) {
       setupCompleteUntil = Date.now() + SETUP_CACHE_MS;
       return true;
     }
