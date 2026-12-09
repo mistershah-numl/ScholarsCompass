@@ -15,9 +15,9 @@ export async function resetDatabase(): Promise<void> {
     // audit_events is append-only; the retention flag allows DELETE in this transaction only.
     await tx.execute(sql`set local scholar_compass.audit_purge = 'on'`);
     await tx.execute(sql`delete from audit_events`);
-    // Every application table, so tables added by later migrations are wiped too.
+    // Every application table (except reference data seeded by migrations), so new tables are wiped too.
     const tables = await tx.execute<{ name: string }>(
-      sql`select quote_ident(tablename) as name from pg_tables where schemaname = 'public' and tablename not in ('audit_events', 'app_settings')`,
+      sql`select quote_ident(tablename) as name from pg_tables where schemaname = 'public' and tablename not in ('audit_events', 'app_settings', 'model_prices')`,
     );
     const names = tables.rows.map((r) => r.name);
     if (names.length) await tx.execute(sql.raw(`truncate ${names.join(", ")} cascade`));

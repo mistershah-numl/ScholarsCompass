@@ -235,6 +235,20 @@ export function getEnv(): Env {
   return cached;
 }
 
+/**
+ * Names-only list of configuration problems (empty when the env is valid). Used by
+ * proxy.ts to show an explanatory page instead of crashing on serverless hosts.
+ */
+export function envIssues(): string[] {
+  try {
+    getEnv();
+    return [];
+  } catch (error) {
+    if (error instanceof EnvValidationError) return error.issues;
+    throw error;
+  }
+}
+
 /** Test helper: drop the cached env so the next getEnv() re-reads process.env. */
 export function resetEnvCache(): void {
   cached = undefined;

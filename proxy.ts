@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { envIssues } from "@/lib/env";
 import { buildCsp, generateNonce, storageOrigins } from "@/lib/security/csp";
 import { VIEW_AS_COOKIE, isWrite, verifyViewAs } from "@/lib/security/view-as";
 import { readSetupCompleted } from "@/lib/security/setup-state";
@@ -48,8 +49,21 @@ async function blockedWhileViewing(request: NextRequest): Promise<boolean> {
   return !parsed || parsed.mode !== "rw";
 }
 
+/** Shown instead of the site while required settings are missing or invalid (names only, never values). */
+function misconfigured(issues: string[]): NextResponse {
+  const lines = issues.map((i) => `  - ${i}`).join("\n");
+  const body = `Scholar Compass is not configured yet.\n\nFix these environment variables in your hosting settings, then redeploy:\n${lines}\n`;
+  return new NextResponse(body, { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const issues = envIssues();
+  if (issues.length) {
+    console.error(`[scholar-compass] Invalid environment configuration:\n${issues.join("\n")}`);
+    return misconfigured(issues);
+  }
 
   if (await blockedWhileViewing(request)) {
     return NextResponse.json({ error: "You are viewing as this user in read-only mode. Stop viewing to make changes." }, { status: 403 });
