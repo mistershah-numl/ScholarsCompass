@@ -404,8 +404,8 @@ test("Phase 11: search palette, spreadsheet import and automation settings", asy
   await expect(page.getByRole("button", { name: /Choose a CSV file/ })).toBeVisible();
   // Auto-recommendation options are on the notifications page.
   await page.goto("/dashboard/settings/notifications");
-  await expect(page.getByLabel("Look for")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByLabel("When (your time zone)")).toBeVisible();
+  await expect(page.getByLabel("Look for", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel("When (your time zone)", { exact: true })).toBeVisible();
 });
 
 test("switching to Private blocks a normal user", async ({ browser }) => {
