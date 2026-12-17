@@ -98,6 +98,17 @@ jobs:
             -H 'x-worker-secret: ci-secret-0123456789abcdefghij' -H 'content-type: application/json' \
             -d '{"main":"main.tex","files":{"main.tex":{"text":"\\documentclass{article}\\begin{document}Hello CI\\end{document}"}}}' \
             | python3 -c 'import sys,json,base64; r=json.load(sys.stdin); assert r["ok"], r; assert base64.b64decode(r["pdfBase64"]).startswith(b"%PDF"); print("PDF ok")'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Every CV template and the statement export compile with awkward profile data
+        run: pnpm exec tsx scripts/check-cv-templates.ts
+        env:
+          LATEX_WORKER_URL: http://localhost:8080
+          LATEX_WORKER_SECRET: ci-secret-0123456789abcdefghij
       - name: Shell escape and absolute reads are blocked
         run: |
           code=$(curl -s -o out.json -w '%{http_code}' -X POST localhost:8080/compile \

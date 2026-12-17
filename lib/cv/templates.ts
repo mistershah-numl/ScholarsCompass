@@ -38,13 +38,54 @@ const MAP: Record<string, string> = {
   "|": "\\textbar{}",
 };
 
-/** Escape plain text for LaTeX (also neutralises control characters). */
+/**
+ * Characters outside what pdflatex + T1 + utf8 inputenc can print, mapped to TeX.
+ * Without this, one Greek letter in a paper title or a "≥" in a bullet stops the whole compile.
+ */
+const GREEK = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi o pi rho varsigma sigma tau upsilon phi chi psi omega".split(" ");
+const SYMBOLS: Record<string, string> = {
+  "‘": "`", "’": "'", "‚": ",", "“": "``", "”": "''", "„": ",,",
+  "–": "--", "—": "---", "−": "--", "…": "\\ldots{}", "•": "\\textbullet{}", "·": "\\textperiodcentered{}",
+  " ": "~", " ": "\\,", " ": "\\,", "​": "", "﻿": "",
+  "≤": "$\\leq$", "≥": "$\\geq$", "≠": "$\\neq$", "≈": "$\\approx$", "×": "$\\times$", "÷": "$\\div$",
+  "±": "$\\pm$", "→": "$\\rightarrow$", "←": "$\\leftarrow$", "↔": "$\\leftrightarrow$", "∞": "$\\infty$",
+  "∈": "$\\in$", "∑": "$\\sum$", "√": "$\\surd$", "∂": "$\\partial$", "∇": "$\\nabla$",
+  "°": "\\textdegree{}", "€": "\\texteuro{}", "™": "\\texttrademark{}", "®": "\\textregistered{}", "©": "\\textcopyright{}",
+  "′": "$'$", "″": "$''$", "²": "\\textsuperscript{2}", "³": "\\textsuperscript{3}", "¹": "\\textsuperscript{1}",
+  "№": "No.", "₹": "Rs.", "₨": "Rs.",
+};
+for (let i = 0; i < GREEK.length; i++) {
+  const lower = String.fromCharCode(0x3b1 + i);
+  const name = GREEK[i];
+  SYMBOLS[lower] = name === "o" ? "o" : `$\\${name}$`;
+  if (name === "varsigma") continue;
+  const upper = String.fromCharCode(0x391 + i);
+  // Upper-case Greek letters that look Latin have no TeX command; use the Latin letter.
+  const latinLike: Record<string, string> = { alpha: "A", beta: "B", epsilon: "E", zeta: "Z", eta: "H", iota: "I", kappa: "K", mu: "M", nu: "N", o: "O", rho: "P", tau: "T", upsilon: "Y", chi: "X" };
+  SYMBOLS[upper] = latinLike[name] ?? `$\\${name.charAt(0).toUpperCase()}${name.slice(1)}$`;
+}
+SYMBOLS["ϕ"] = "$\\phi$";
+SYMBOLS["µ"] = "$\\mu$";
+
+/** Latin-1 and Latin Extended-A, which T1 + utf8 inputenc can print. */
+const PRINTABLE = /[ -~¡-ſ\n\t]/;
+
+/** Escape plain text for LaTeX (also neutralises control characters and unprintable symbols). */
 export function tex(text: string | null | undefined): string {
-  return (text ?? "")
-    .replace(/[\u0000-\u0008\u000b-\u001f]/g, "")
-    .replace(/[\\{}$&#%_^~<>|]/g, (c) => MAP[c])
-    .replace(/"/g, "''")
-    .trim();
+  let out = "";
+  for (const ch of (text ?? "").normalize("NFC")) {
+    if (ch in MAP) out += MAP[ch];
+    else if (ch === '"') out += "''";
+    else if (ch in SYMBOLS) out += SYMBOLS[ch];
+    else if (PRINTABLE.test(ch)) out += ch;
+    else if (/\s/.test(ch)) out += " ";
+    else {
+      // Accented letters outside Latin Extended-A: fall back to the base letter; anything else is dropped.
+      const base = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      if (base !== ch && [...base].every((c) => PRINTABLE.test(c))) out += base;
+    }
+  }
+  return out.trim();
 }
 
 /** A URL inside \href: only http(s)/mailto, with characters that break TeX escaped. */
@@ -118,7 +159,8 @@ const PREAMBLE: Record<CvTemplate, string[]> = {
     "\\documentclass[11pt,a4paper]{article}",
     "\\usepackage[T1]{fontenc}",
     "\\usepackage[utf8]{inputenc}",
-    "\\usepackage[default]{sourcesanspro}",
+    "\\usepackage{tgheros}",
+    "\\renewcommand{\\familydefault}{\\sfdefault}",
     "\\usepackage[margin=1.8cm]{geometry}",
     "\\usepackage{enumitem}",
     "\\usepackage{xcolor}",

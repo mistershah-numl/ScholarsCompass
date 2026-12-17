@@ -131,6 +131,8 @@ export const envSchema = z
     INNGEST_DEV: optionalString,
     /** Self-hosted Inngest server URL. */
     INNGEST_BASE_URL: optionalUrl,
+    /** Bearer secret for /api/cron (Vercel Cron or any external scheduler), when Inngest is not used. */
+    CRON_SECRET: optionalString,
 
     // Rate limiting: Postgres by default, Upstash Redis when both are set
     UPSTASH_REDIS_REST_URL: optionalUrl,
@@ -192,6 +194,9 @@ export const envSchema = z
     }
     if (env.INNGEST_EVENT_KEY && !env.INNGEST_DEV && !env.INNGEST_SIGNING_KEY) {
       ctx.addIssue({ code: "custom", path: ["INNGEST_SIGNING_KEY"], message: "INNGEST_SIGNING_KEY is required with INNGEST_EVENT_KEY (unless INNGEST_DEV=1)" });
+    }
+    if (env.CRON_SECRET && isWeakSecret(env.CRON_SECRET)) {
+      ctx.addIssue({ code: "custom", path: ["CRON_SECRET"], message: "CRON_SECRET is too weak; generate a random value" });
     }
     if (env.LATEX_WORKER_SECRET && isWeakSecret(env.LATEX_WORKER_SECRET)) {
       ctx.addIssue({

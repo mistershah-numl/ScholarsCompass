@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import Link from "next/link";
+import { SubNav } from "@/components/shell/sub-nav";
 
 const LINKS = [
   { href: "/dashboard/settings", label: "Account", exact: true },
@@ -12,22 +11,10 @@ const LINKS = [
 ];
 
 /** Settings sub-navigation (SPEC §D.3). Each page resolves the user itself. */
-export default async function SettingsLayout({ children }: LayoutProps<"/dashboard/settings">) {
-  const pathname = (await headers()).get("x-pathname") ?? "";
+export default function SettingsLayout({ children }: LayoutProps<"/dashboard/settings">) {
   return (
     <div className="grid gap-6">
-      <nav aria-label="Settings" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
-        {LINKS.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            aria-current={(l.exact ? pathname === l.href : pathname.startsWith(l.href)) ? "page" : undefined}
-            className="-mb-px shrink-0 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-          >
-            {l.label}
-          </Link>
-        ))}
-      </nav>
+      <SubNav label="Settings" links={LINKS} variant="tabs" />
       {children}
     </div>
   );

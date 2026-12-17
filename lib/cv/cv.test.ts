@@ -35,6 +35,15 @@ describe("CV templates", () => {
     expect(out).toContain("100\\%");
   });
 
+  it("turns symbols pdflatex can't print into TeX, and drops what has no glyph", () => {
+    expect(tex("α-synuclein and β cells, Δ = 5")).toBe("$\\alpha$-synuclein and $\\beta$ cells, $\\Delta$ = 5");
+    expect(tex("GPA ≥ 3.5 × 2 ± 0.1 → 25°C, €100")).toBe("GPA $\\geq$ 3.5 $\\times$ 2 $\\pm$ 0.1 $\\rightarrow$ 25\\textdegree{}C, \\texteuro{}100");
+    expect(tex("2019 – 2021 — “quoted” … • item")).toBe("2019 -- 2021 --- ``quoted'' \\ldots{} \\textbullet{} item");
+    expect(tex("José Müller, Łódź, Ştefan")).toBe("José Müller, Łódź, Ştefan");
+    expect(tex("Nguyễn ✓ 🎓 محمد 王")).toBe("Nguyen");
+    expect(tex("Ωmega Σ Α")).toBe("$\\Omega$mega $\\Sigma$ A");
+  });
+
   it("drops unsafe links and escapes URLs", () => {
     expect(texUrl("javascript:alert(1)")).toBeNull();
     expect(texUrl("https://github.com/ada_l")).toBe("https://github.com/ada\\_l");

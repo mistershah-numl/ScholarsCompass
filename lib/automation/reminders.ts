@@ -11,7 +11,7 @@ import { readSettingsFresh } from "@/lib/settings";
 import { daysBetween, localParts } from "./time";
 
 /**
- * Deadline and follow-up reminders (SPEC §N.2): at 08:00 in each user's time zone,
+ * Deadline and follow-up reminders (SPEC §N.2): from 08:00 in each user's time zone (the first run at or after it),
  * for each offset the user chose (default 14, 7, 3, 1 days) and on follow-up dates.
  * Each item and offset is sent once, ever (unique row in reminder_sends).
  */
@@ -34,7 +34,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; s
   for (const r of rows) {
     if (r.status !== "active") continue;
     const local = localParts(now, r.timezone);
-    if (local.hour !== 8) continue;
+    if (local.hour < 8) continue; // on or after 08:00 local; reminder_sends keeps it to once per item and offset
     usersDone++;
     const offsets = new Set<number>(r.preferences.reminderOffsets?.length ? r.preferences.reminderOffsets : DEFAULT_OFFSETS);
     let items;

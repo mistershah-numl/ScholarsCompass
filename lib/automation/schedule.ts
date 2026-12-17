@@ -18,17 +18,22 @@ import { runReminders } from "./reminders";
  * instance runs each task at a time.
  */
 
+/**
+ * A transaction-level advisory lock, held by one open transaction for the task's duration.
+ * Session-level locks are unsafe through a connection pooler (PgBouncer / Neon pooled URLs):
+ * lock and unlock can land on different server connections, leaving a lock held forever.
+ */
 async function withLock(id: number, name: string, fn: () => Promise<unknown>): Promise<void> {
-  const r = await db.execute<{ ok: boolean }>(sql`select pg_try_advisory_lock(${id}) as ok`);
-  if (!r.rows[0]?.ok) return;
-  try {
-    const out = await fn();
-    logger.info({ task: name, out }, "scheduled task done");
-  } catch (error) {
-    logger.error({ err: error, task: name }, "scheduled task failed");
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(${id})`);
-  }
+  await db.transaction(async (tx) => {
+    const r = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock(${id}) as ok`);
+    if (!r.rows[0]?.ok) return;
+    try {
+      const out = await fn();
+      logger.info({ task: name, out }, "scheduled task done");
+    } catch (error) {
+      logger.error({ err: error, task: name }, "scheduled task failed");
+    }
+  });
 }
 
 export async function runHourly(now = new Date()): Promise<void> {
