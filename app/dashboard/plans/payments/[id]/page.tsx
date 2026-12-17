@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyValue, ProofForm } from "@/components/plans/plans-client";
+import { PROOF_MAX_BYTES } from "@/lib/plans/constants";
+import { uploadCapBytes } from "@/lib/uploads/platform";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/guards";
@@ -96,7 +98,7 @@ export default async function PaymentPage({ params }: PageProps<"/dashboard/plan
               {!isStorageConfigured() ? (
                 <p className="text-sm text-muted-foreground">File storage is not set up on this site, so proofs can&apos;t be uploaded yet.</p>
               ) : accounts.length ? (
-                <ProofForm paymentId={p.id} accounts={accounts.map((a) => ({ id: a.id, label: a.label }))} expected={{ amount: p.amountExpected, currency: p.currency }} needsInfo={p.status === "needs_info"} />
+                <ProofForm paymentId={p.id} accounts={accounts.map((a) => ({ id: a.id, label: a.label }))} expected={{ amount: p.amountExpected, currency: p.currency }} needsInfo={p.status === "needs_info"} maxBytes={uploadCapBytes(PROOF_MAX_BYTES)} />
               ) : null}
             </CardContent>
           </Card>

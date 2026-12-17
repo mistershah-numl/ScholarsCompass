@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import { formatMb } from "@/lib/uploads/platform";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Controller } from "react-hook-form";
@@ -69,7 +70,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 /** Step 3: amount, account, transaction ID, date, proof (SPEC §M.3). */
-export function ProofForm({ paymentId, accounts, expected, needsInfo }: { paymentId: string; accounts: { id: string; label: string }[]; expected: { amount: number; currency: string }; needsInfo: boolean }) {
+export function ProofForm({ paymentId, accounts, expected, needsInfo, maxBytes }: { paymentId: string; accounts: { id: string; label: string }[]; expected: { amount: number; currency: string }; needsInfo: boolean; maxBytes: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +83,14 @@ export function ProofForm({ paymentId, accounts, expected, needsInfo }: { paymen
         setBusy(true);
         setError(null);
         setFields({});
-        const res = await fetch(`/api/payments/${paymentId}/proof`, { method: "POST", body: new FormData(e.currentTarget) });
+        const data = new FormData(e.currentTarget);
+        const proof = data.get("proof");
+        if (proof instanceof File && proof.size > maxBytes) {
+          setBusy(false);
+          setFields({ proof: `The file is larger than ${formatMb(maxBytes)}.` });
+          return;
+        }
+        const res = await fetch(`/api/payments/${paymentId}/proof`, { method: "POST", body: data });
         const body = (await res.json().catch(() => ({}))) as { error?: string; fieldErrors?: Record<string, string> };
         setBusy(false);
         if (!res.ok) {
@@ -121,7 +129,7 @@ export function ProofForm({ paymentId, accounts, expected, needsInfo }: { paymen
       <Field id="transactionId" label="Transaction ID or reference" error={fields.transactionId}>
         <Input id="transactionId" name="transactionId" required />
       </Field>
-      <Field id="proof" label={needsInfo ? "Proof (optional if already sent)" : "Proof of payment"} description="An image or PDF, up to 10 MB.">
+      <Field id="proof" label={needsInfo ? "Proof (optional if already sent)" : "Proof of payment"} description={`An image or PDF, up to ${formatMb(maxBytes)}.`} error={fields.proof}>
         <Input id="proof" name="proof" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required={!needsInfo} />
       </Field>
       {needsInfo ? (

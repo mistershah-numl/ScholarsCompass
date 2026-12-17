@@ -1,4 +1,5 @@
 import "server-only";
+import { formatMb, uploadCapBytes } from "@/lib/uploads/platform";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -18,7 +19,7 @@ export type Document = typeof documents.$inferSelect;
 export async function documentLimits(userId: string): Promise<{ maxFileBytes: number; quotaBytes: number }> {
   const s = parseDocumentSettings((await readSettingsFresh()).documents);
   const planQuotaMb = await planStorageQuotaMb(userId);
-  return { maxFileBytes: s.maxFileMb * 1024 * 1024, quotaBytes: (planQuotaMb ?? s.defaultQuotaMb) * 1024 * 1024 };
+  return { maxFileBytes: uploadCapBytes(s.maxFileMb * 1024 * 1024), quotaBytes: (planQuotaMb ?? s.defaultQuotaMb) * 1024 * 1024 };
 }
 
 
@@ -37,7 +38,7 @@ const keyFor = (userId: string, docId: string, version: number, name: string) =>
 async function checkUpload(userId: string, bytes: Uint8Array, filename: string) {
   if (!isStorageConfigured()) throw new DocumentError("File storage is not set up on this site, so documents can't be uploaded yet.");
   const limits = await documentLimits(userId);
-  if (bytes.byteLength > limits.maxFileBytes) throw new DocumentError(`The file is larger than ${Math.round(limits.maxFileBytes / 1024 / 1024)} MB.`);
+  if (bytes.byteLength > limits.maxFileBytes) throw new DocumentError(`The file is larger than ${formatMb(limits.maxFileBytes)}.`);
   const detected = detectDocument(bytes, filename);
   if (!detected) throw new DocumentError("This file type isn't supported. Upload a PDF, DOCX, TXT, MD, TEX, PNG, JPG or WEBP file.");
   if ((await storageUsed(userId)) + bytes.byteLength > limits.quotaBytes) throw new DocumentError("Your storage is full. Delete documents or older file versions first.");

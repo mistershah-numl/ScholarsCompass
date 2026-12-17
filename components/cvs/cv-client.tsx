@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { CV_TEMPLATES, CV_TEMPLATE_LABELS, EMPHASES, type CvTemplate } from "@/lib/cv/constants";
+import { formatMb } from "@/lib/uploads/platform";
 import type { ActionResult } from "@/lib/forms/result";
 import {
   compileAction,
@@ -82,7 +83,7 @@ export function TemplatePicker({ hasBase }: { hasBase: boolean }) {
   );
 }
 
-export function ImportLatexForm({ hasBase }: { hasBase: boolean }) {
+export function ImportLatexForm({ hasBase, maxBytes }: { hasBase: boolean; maxBytes: number }) {
   const router = useRouter();
   const ref = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -94,6 +95,7 @@ export function ImportLatexForm({ hasBase }: { hasBase: boolean }) {
   const [error, setError] = useState<string | null>(null);
   async function send() {
     if (!file) return setError("Choose a .tex or .zip file.");
+    if (file.size > maxBytes) return setError(`The file is larger than ${formatMb(maxBytes)}.`);
     setBusy(true);
     setError(null);
     const form = new FormData();
@@ -130,7 +132,7 @@ export function ImportLatexForm({ hasBase }: { hasBase: boolean }) {
         <Button type="button" variant="outline" onClick={() => ref.current?.click()}>
           <Upload aria-hidden="true" /> Choose .tex or .zip
         </Button>
-        <span className="text-muted-foreground">{file ? file.name : "Up to 10 MB and 100 files (.cls, .sty, .bib and images allowed)."}</span>
+        <span className="text-muted-foreground">{file ? file.name : `Up to ${formatMb(maxBytes)} and 100 files (.cls, .sty, .bib and images allowed).`}</span>
       </div>
       {mains ? (
         <Field id="main-file" label="Main file">

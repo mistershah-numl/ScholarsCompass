@@ -469,3 +469,25 @@ Routine technical choices made during the build, with reasons. Newest last.
      rotation, providers, support, upgrades); user documentation is `docs/USER_GUIDE.md`. Screenshots are not
      committed: the UI changes faster than images can be kept current.
 
+
+## After launch — Vercel and polish (2026-12)
+
+127. **Proxy stays light.** `proxy.ts` runs as its own function on Vercel, so it imports no database layer: setup
+     state comes from `lib/security/setup-state.ts` (Neon HTTP driver, or `pg` when self-hosted). While required
+     env vars are missing or weak it serves a 503 page that names them (never values); on Vercel
+     `instrumentation-node.ts` logs instead of `process.exit`, and the in-process scheduler never starts there.
+128. **Section tabs follow the client pathname.** Layouts are not re-rendered between sibling pages, so tab bars
+     (`components/shell/sub-nav.tsx`) use `usePathname()`; `x-pathname` is only for server-side redirects.
+129. **CV text escaping covers Unicode.** `tex()` maps Greek letters, maths symbols, typographic punctuation and
+     currency signs to TeX, folds other accented letters to their base letter and drops characters pdflatex cannot
+     print (emoji, non-Latin scripts), so profile text can't stop a compile. Templates use only packages in the
+     TeX Live *medium* scheme (Modern uses TeX Gyre Heros); CI compiles every template and a statement with
+     awkward data (`scripts/check-cv-templates.ts`).
+130. **Job locks are transaction-scoped** (`pg_try_advisory_xact_lock` inside one open transaction): session locks
+     leak through PgBouncer/Neon pooled connections.
+131. **Vercel Cron fallback.** Without Inngest, `/api/cron` (Bearer `CRON_SECRET`, else 404) runs sweeps and hourly
+     work on every call and daily work only in the 03:00 UTC hour; `vercel.json` calls it daily. Reminders now go
+     out at the first run at or after 08:00 local (still once per item and offset).
+132. **Uploads are capped at 4 MB on Vercel** (`lib/uploads/platform.ts`): Vercel rejects bodies over 4.5 MB before
+     the app runs. Other hosts keep the configured limits.
+133. **Audit retention** accepts any whole number of days from 1 (owner only; blank keeps everything).

@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireUser } from "@/lib/auth/guards";
 import { baseVersion } from "@/lib/cv";
 import { isLatexWorkerConfigured } from "@/lib/latex/health";
+import { LATEX_UPLOAD_MAX_BYTES } from "@/lib/cv/constants";
+import { uploadCapBytes } from "@/lib/uploads/platform";
 
 export const metadata = { title: "New CV" };
 
@@ -41,7 +43,7 @@ export default async function NewCvPage() {
           <CardDescription>A single .tex file, or a .zip with your .cls, .sty, .bib and images. It is compiled once to check it.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ImportLatexForm hasBase={hasBase} />
+          <ImportLatexForm hasBase={hasBase} maxBytes={uploadCapBytes(LATEX_UPLOAD_MAX_BYTES)} />
         </CardContent>
       </Card>
     </div>

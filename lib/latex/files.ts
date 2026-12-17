@@ -1,5 +1,6 @@
 import { unzipSync } from "fflate";
 import { LATEX_UPLOAD_MAX_BYTES, LATEX_UPLOAD_MAX_FILES } from "@/lib/cv/constants";
+import { formatMb, uploadCapBytes } from "@/lib/uploads/platform";
 
 /**
  * LaTeX project files (SPEC §L.2). The same path rules as the compile worker
@@ -56,7 +57,8 @@ function decodeText(path: string, bytes: Uint8Array): string {
 
 /** A single .tex file or a .zip of a LaTeX project (≤ 10 MB, ≤ 100 files). */
 export function importLatex(filename: string, bytes: Uint8Array): ImportedFile[] {
-  if (bytes.byteLength > LATEX_UPLOAD_MAX_BYTES) throw new LatexFilesError("The upload is larger than 10 MB.");
+  const cap = uploadCapBytes(LATEX_UPLOAD_MAX_BYTES);
+  if (bytes.byteLength > cap) throw new LatexFilesError(`The upload is larger than ${formatMb(cap)}.`);
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
   if (!isZip) {
     if (!filename.toLowerCase().endsWith(".tex")) throw new LatexFilesError("Upload a .tex file or a .zip of your LaTeX project.");

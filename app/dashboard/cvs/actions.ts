@@ -27,6 +27,7 @@ import { parseTarget, statementCreateSchema, tailorSchema, templateSchema } from
 import { DocumentError } from "@/lib/documents";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/forms/result";
 import { enqueueCvCompile, enqueueCvRepair } from "@/lib/jobs/dispatch";
+import { isLatexWorkerConfigured } from "@/lib/latex/health";
 import { LIMITS, rateLimit, retryMessage } from "@/lib/rate-limit";
 import { getRequestMeta } from "@/lib/request";
 import { StatementError, createStatement, deleteStatement, generateOutline, generateStatementText, saveEditedVersion, updateStatementMeta } from "@/lib/statements";
@@ -52,7 +53,7 @@ export async function createFromTemplateAction(input: unknown): Promise<ActionRe
   try {
     const v = await createFromTemplate(ctx.user.id, parsed.data.template, parsed.data.asBase);
     await enqueueCvCompile(v.id);
-    return ok({ cvId: v.cvId, number: v.number }, "CV created from your profile. It is compiling.");
+    return ok({ cvId: v.cvId, number: v.number }, isLatexWorkerConfigured() ? "CV created from your profile. It is compiling." : "CV created from your profile. PDF compiling is not set up on this site yet, so you can edit the LaTeX but not compile it.");
   } catch (error) {
     return failure(error);
   }

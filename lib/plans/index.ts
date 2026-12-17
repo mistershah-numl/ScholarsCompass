@@ -10,6 +10,7 @@ import { readSettingsFresh } from "@/lib/settings";
 import { getObject, putObject, signedGetUrl } from "@/lib/storage";
 import { detectImageType } from "@/lib/uploads/image";
 import { PROOF_MAX_BYTES, paymentReference, type PaymentStatus } from "./constants";
+import { formatMb, uploadCapBytes } from "@/lib/uploads/platform";
 
 /**
  * Plans, manual payments and plan assignment (SPEC §M.2–§M.4). Approval is one
@@ -153,7 +154,8 @@ export async function submitProof(userId: string, paymentId: string, input: Proo
   let proofKey = p.proofKey;
   let proofMime = p.proofMime;
   if (input.proof) {
-    if (input.proof.bytes.byteLength > PROOF_MAX_BYTES) throw new PlanError("The proof is larger than 10 MB.");
+    const cap = uploadCapBytes(PROOF_MAX_BYTES);
+    if (input.proof.bytes.byteLength > cap) throw new PlanError(`The proof is larger than ${formatMb(cap)}.`);
     const t = proofType(input.proof.bytes);
     if (!t) throw new PlanError("Upload the proof as an image (PNG, JPG, WEBP) or a PDF.");
     proofKey = `${userId}/payments/${p.id}/proof-${Date.now()}.${t.ext}`;
